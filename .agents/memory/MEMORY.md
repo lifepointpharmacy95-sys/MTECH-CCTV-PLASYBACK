@@ -1,0 +1,1 @@
+- [Branch camera archive](camera-archive-architecture.md) — branch-local go2rtc PCs store rolling segments and serve direct browser playback over Tailscale; there is no central DVR.

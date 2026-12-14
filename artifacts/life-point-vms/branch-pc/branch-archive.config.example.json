@@ -1,0 +1,23 @@
+{
+  "listenHost": "127.0.0.1",
+  "port": 8787,
+  "publicBaseUrl": "https://branch-host.tailnet-name.ts.net",
+  "archiveRoot": "D:\\LifePointArchive",
+  "ffmpegPath": "C:\\ffmpeg\\bin\\ffmpeg.exe",
+  "ffprobePath": "C:\\ffmpeg\\bin\\ffprobe.exe",
+  "go2rtcRtspBase": "rtsp://127.0.0.1:8554",
+  "recordingEnabled": true,
+  "archiveRetentionDays": 14,
+  "requireBasicAuth": false,
+  "basicUsernameEnv": "LIFEPOINT_ARCHIVE_USERNAME",
+  "basicPasswordEnv": "LIFEPOINT_ARCHIVE_PASSWORD",
+  "signingKeyEnv": "LIFEPOINT_ARCHIVE_SIGNING_KEY",
+  "corsOrigins": [
+    "https://YOUR-VERCEL-DOMAIN",
+    "https://YOUR-REPLIT-PREVIEW-DOMAIN"
+  ],
+  "cameras": [
+    { "streamKey": "CAM-01", "brand": "hikvision" },
+    { "streamKey": "CAM-02", "brand": "ezviz" }
+  ]
+}

@@ -1,0 +1,615 @@
+<!DOCTYPE html><html lang="en" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Live View Command Center — Life Point Pharmacy VMS</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'deep-slate': '#0B0F19',
+        'hik-red': '#EF4444',
+        'hik-emerald': '#10B981',
+        'hik-blue': '#2563EB',
+        'border-sharp': '#1F2937',
+        'dark-primary': '#B4C5FF',
+        'dark-on-primary': '#002A78',
+        'dark-primary-container': '#2563EB',
+        'dark-on-primary-container': '#EEEFFF',
+        'dark-secondary': '#B4C5FF',
+        'dark-on-secondary': '#182D63',
+        'dark-secondary-container': '#33467E',
+        'dark-on-secondary-container': '#A4B6F5',
+        'dark-error': '#FFB3AD',
+        'dark-on-error': '#68000A',
+        'dark-error-container': '#930013',
+        'dark-on-error-container': '#FFDAD7',
+        'dark-emerald': '#4EDEA3',
+        'dark-on-emerald': '#003824',
+        'dark-emerald-container': '#005236',
+        'dark-on-emerald-container': '#6FFBBE',
+        'dark-amber': '#FFB95F',
+        'dark-on-amber': '#472A00',
+        'dark-amber-container': '#653E00',
+        'dark-on-amber-container': '#FFDDB8',
+        'dark-background': '#0B0F19',
+        'dark-on-background': '#DFE2F1',
+        'dark-surface': '#0F131D',
+        'dark-surface-dim': '#0B0F19',
+        'dark-surface-bright': '#353944',
+        'dark-surface-container-lowest': '#0A0E18',
+        'dark-surface-container-low': '#131824',
+        'dark-surface-container': '#181E2C',
+        'dark-surface-container-high': '#202737',
+        'dark-surface-container-highest': '#2B3345',
+        'dark-on-surface': '#DFE2F1',
+        'dark-surface-variant': '#434655',
+        'dark-on-surface-variant': '#C3C6D7',
+        'dark-outline': '#8D90A0',
+        'dark-outline-variant': '#2A3244',
+      },
+      borderRadius: {
+        'none': '0px',
+        'xs': '2px',
+        'sm': '4px',
+        'DEFAULT': '4px',
+        'md': '6px',
+        'lg': '8px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-2xs': '2px',
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'rail-width': '56px',
+        'panel-width': '256px',
+      },
+      fontFamily: {
+        'headline': ['"Libre Franklin"', 'sans-serif'],
+        'title': ['"Libre Franklin"', 'sans-serif'],
+        'body': ['"Source Sans 3"', 'sans-serif'],
+        'label': ['"Source Sans 3"', 'sans-serif'],
+        'mono': ['"Source Code Pro"', 'monospace'],
+      },
+      fontSize: {
+        'headline-lg': ['20px', { lineHeight: '28px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'headline-md': ['16px', { lineHeight: '22px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'title-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'body-md': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['13px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['11px', { lineHeight: '14px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'label-sm': ['10px', { lineHeight: '14px', letterSpacing: '0.3px', fontWeight: '600' }],
+        'mono-md': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+        'mono-sm': ['10px', { lineHeight: '14px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '100ms',
+        'overlay-reveal': '120ms',
+        'panel-toggle': '180ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'overlay-reveal': '0ms',
+        'panel-toggle': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'overlay-reveal': 'ease-out',
+        'panel-toggle': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@600;700&amp;family=Source+Sans+3:wght@400;600&amp;family=Source+Code+Pro:wght@500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+    [hidden] { display: none !important; }
+    .cam-tile:hover .cam-hover-bar,
+    .cam-tile[data-selected="true"] .cam-hover-bar {
+      opacity: 1;
+    }
+    details summary::-webkit-details-marker { display: none; }
+  </style>
+</head>
+<body class="bg-dark-background text-dark-on-background font-body antialiased selection:bg-dark-primary-container selection:text-dark-on-primary-container">
+  <div class="min-h-[1024px] flex flex-col bg-dark-background" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Top Application Header -->
+    <header class="h-12 px-gutter-md flex items-center justify-between bg-dark-surface-container border-b border-dark-outline-variant shrink-0 z-20">
+      <div class="flex items-center gap-gutter-md">
+        <div class="flex items-center gap-gutter-sm">
+          <div class="w-7 h-7 rounded-sm bg-dark-primary-container flex items-center justify-center border border-dark-primary">
+            <span class="material-symbols-outlined text-title-md text-dark-on-primary-container" aria-hidden="true">shield_lock</span>
+          </div>
+          <div class="flex flex-col">
+            <span data-design-text-token="title-md" class="font-headline text-title-md text-dark-on-surface leading-tight">Life Point Pharmacy</span>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-dark-outline leading-tight">Mirror Tech I.T Solution · VMS Pro</span>
+          </div>
+        </div>
+        <div class="h-5 w-px bg-dark-outline-variant"></div>
+        <div class="flex items-center gap-gutter-xs px-gutter-sm py-gutter-2xs rounded-sm bg-dark-surface-container-low border border-dark-outline-variant">
+          <span class="w-2 h-2 rounded-full bg-hik-emerald" aria-hidden="true"></span>
+          <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-dark-on-surface tabular-nums">18 / 20 ONLINE</span>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-gutter-md">
+        <div class="flex items-center gap-gutter-xs px-gutter-sm py-gutter-2xs rounded-sm bg-dark-surface-container-lowest border border-dark-outline-variant">
+          <span class="material-symbols-outlined text-title-sm text-dark-primary" aria-hidden="true">schedule</span>
+          <span id="live-clock" data-design-text-token="mono-md" class="font-mono text-mono-md text-dark-on-surface tabular-nums">2026-12-13 15:10:42</span>
+        </div>
+        <div class="flex items-center gap-gutter-sm pl-gutter-sm border-l border-dark-outline-variant">
+          <span class="material-symbols-outlined text-title-md text-dark-on-surface-variant" aria-hidden="true">account_circle</span>
+          <span data-design-text-token="label-md" class="font-label text-label-md text-dark-on-surface">SOC Operator</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Command Workspace -->
+    <div class="flex-1 flex min-h-0">
+
+      <!-- Far-Left Slim Icon Navigation Rail -->
+      <nav aria-label="Primary VMS Navigation" class="w-16 shrink-0 bg-dark-surface-container-low border-r border-dark-outline-variant flex flex-col items-center py-gutter-sm gap-gutter-xs z-10">
+        <a href="LiveViewCommandCenter.html" aria-current="page" title="Live View" class="w-14 py-gutter-xs rounded-sm flex flex-col items-center justify-center gap-gutter-2xs bg-dark-primary-container text-dark-on-primary-container border border-dark-primary">
+          <span class="material-symbols-outlined text-headline-md" style="font-variation-settings: &#39;FILL&#39; 1;">videocam</span>
+          <span data-design-text-token="label-sm" class="font-label text-label-sm">Live</span>
+        </a>
+        <a href="../multi-channel-playback/MultiChannelPlayback.html" title="Playback" class="w-14 py-gutter-xs rounded-sm flex flex-col items-center justify-center gap-gutter-2xs text-dark-on-surface-variant hover:bg-dark-surface-container-high hover:text-dark-on-surface border border-transparent transition-colors duration-state-change">
+          <span class="material-symbols-outlined text-headline-md">history</span>
+          <span data-design-text-token="label-sm" class="font-label text-label-sm">Playback</span>
+        </a>
+        <button type="button" title="Events" class="relative w-14 py-gutter-xs rounded-sm flex flex-col items-center justify-center gap-gutter-2xs text-dark-on-surface-variant hover:bg-dark-surface-container-high hover:text-dark-on-surface border border-transparent transition-colors duration-state-change">
+          <span class="material-symbols-outlined text-headline-md">notifications_active</span>
+          <span data-design-text-token="label-sm" class="font-label text-label-sm">Events</span>
+          <span data-component-id="badge-numeric" data-component-type="badge" data-component-variant="numeric" class="absolute top-0.5 right-1.5 px-1 rounded-sm bg-dark-error-container text-dark-on-error-container border border-hik-red leading-none">
+            <span data-design-text-token="label-sm" class="font-label text-label-sm tabular-nums">4</span>
+          </span>
+        </button>
+        <button type="button" title="Device Management" class="w-14 py-gutter-xs rounded-sm flex flex-col items-center justify-center gap-gutter-2xs text-dark-on-surface-variant hover:bg-dark-surface-container-high hover:text-dark-on-surface border border-transparent transition-colors duration-state-change">
+          <span class="material-symbols-outlined text-headline-md">dns</span>
+          <span data-design-text-token="label-sm" class="font-label text-label-sm">Devices</span>
+        </button>
+      </nav>
+
+      <!-- Collapsible Branch & Device Tree Panel -->
+      <aside id="tree-panel" class="w-panel-width shrink-0 bg-dark-surface-container-low border-r border-dark-outline-variant flex flex-col">
+        <div class="h-10 px-gutter-md flex items-center justify-between border-b border-dark-outline-variant bg-dark-surface-container shrink-0">
+          <span data-design-text-token="title-sm" class="font-headline text-title-sm text-dark-on-surface">Branch &amp; Device Tree</span>
+          <button id="toggle-tree-btn" type="button" aria-label="Collapse Branch Tree" class="p-1 rounded-sm text-dark-on-surface-variant hover:bg-dark-surface-container-high hover:text-dark-on-surface">
+            <span class="material-symbols-outlined text-title-md">chevron_left</span>
+          </button>
+        </div>
+
+        <div class="p-gutter-sm border-b border-dark-outline-variant">
+          <label data-component-id="input-field-icon" data-component-type="input-field" data-component-variant="with-icon" class="relative flex items-center">
+            <span aria-hidden="true" class="material-symbols-outlined text-title-sm text-dark-outline absolute left-2 pointer-events-none">search</span>
+            <input id="tree-search" type="search" placeholder="Filter 7 branches, 20 cams..." class="w-full rounded-sm bg-dark-surface-container-lowest border border-dark-outline-variant pl-7 pr-gutter-sm py-gutter-xs text-body-sm text-dark-on-surface placeholder:text-dark-outline focus:border-dark-primary focus:ring-1 focus:ring-dark-primary">
+          </label>
+        </div>
+
+        <div id="branch-tree-list" class="flex-1 overflow-y-auto p-gutter-xs space-y-gutter-2xs">
+          <!-- Branch 1 -->
+          <details open class="group rounded-sm">
+            <summary class="flex items-center justify-between px-gutter-xs py-gutter-xs rounded-sm cursor-pointer hover:bg-dark-surface-container-high text-dark-on-surface">
+              <div class="flex items-center gap-gutter-xs">
+                <span class="material-symbols-outlined text-title-sm text-dark-amber">folder_open</span>
+                <span data-design-text-token="label-md" class="font-label text-label-md">LP-01 · Main HQ Branch</span>
+              </div>
+              <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-dark-outline tabular-nums">4/4</span>
+            </summary>
+            <ul class="pl-4 pr-1 py-gutter-2xs space-y-gutter-2xs">
+              <li class="flex items-center justify-between px-gutter-xs py-1 rounded-sm bg-dark-surface-container-high text-dark-on-surface cursor-pointer">
+                <div class="flex items-center gap-gutter-xs"><span class="w-2 h-2 rounded-full bg-hik-emerald shrink-0"></span><span data-design-text-token="body-sm" class="font-body text-body-sm">Dispensary Counter</span></div>
+                <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-dark-primary">HD</span>
+              </li>
+              <li class="flex items-center justify-between px-gutter-xs py-1 rounded-sm hover:bg-dark-surface-container text-dark-on-surface-variant cursor-pointer">
+                <div class="flex items-center gap-gutter-xs"><span class="w-2 h-2 rounded-full bg-hik-emerald shrink-0"></span><span data-design-text-token="body-sm" class="font-body text-body-sm">Main Entrance</span></div>
+                <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-dark-outline">HD</span>
+              </li>
+              <li class="flex items-center justify-between px-gutter-xs py-1 rounded-sm hover:bg-dark-surface-container text-dark-on-surface-variant cursor-pointer">
+                <div class="flex items-center gap-gutter-xs"><span class="w-2 h-2 rounded-full bg-hik-emerald shrink-0"></span><span data-design-text-token="body-sm" class="font-body text-body-sm">Cash Register 01</span></div>
+                <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-dark-outline">HD</span>
+              </li>
+              <li class="flex items-center justify-between px-gutter-xs py-1 rounded-sm hover:bg-dark-surface-container text-dark-on-surface-variant cursor-pointer">
+                <div class="flex items-center gap-gutter-xs"><span class="w-2 h-2 rounded-full bg-hik-emerald shrink-0"></span><span data-design-text-token="body-sm" class="font-body text-body-sm">Vault Storage</span></div>
+                <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-dark-outline">SD</span>
+              </li>
+            </ul>
+          </details>
+
+          <!-- Branch 2 -->
+          <details open class="group rounded-sm">
+            <summary class="flex items-center justify-between px-gutter-xs py-gutter-xs rounded-sm cursor-pointer hover:bg-dark-surface-container-high text-dark-on-surface">
+              <div class="flex items-center gap-gutter-xs">
+                <span class="material-symbols-outlined text-title-sm text-dark-amber">folder_open</span>
+                <span data-design-text-token="label-md" class="font-label text-label-md">LP-02 · Downtown Clinic</span>
+              </div>
+              <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-dark-outline tabular-nums">3/3</span>
+            </summary>
+            <ul class="pl-4 pr-1 py-gutter-2xs space-y-gutter-2xs">
+              <li class="flex items-center justify-between px-gutter-xs py-1 rounded-sm hover:bg-dark-surface-container text-dark-on-surface-variant cursor-pointer">
+                <div class="flex items-center gap-gutter-xs"><span class="w-2 h-2 rounded-full bg-hik-emerald shrink-0"></span><span data-design-text-token="body-sm" class="font-body text-body-sm">Reception Lobby</span></div>
+                <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-dark-outline">HD</span>
+              </li>
+              <li class="flex items-center justify-between px-gutter-xs py-1 rounded-sm hover:bg-dark-surface-container text-dark-on-surface-variant cursor-pointer">
+                <div class="flex items-center gap-gutter-xs"><span class="w-2 h-2 rounded-full bg-hik-emerald shrink-0"></span><span data-design-text-token="body-sm" class="font-body text-body-sm">Rx Pickup Window</span></div>
+                <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-dark-outline">HD</span>
+              </li>
+              <li class="flex items-center justify-between px-gutter-xs py-1 rounded-sm hover:bg-dark-surface-container text-dark-on-surface-variant cursor-pointer">
+                <div class="flex items-center gap-gutter-xs"><span class="w-2 h-2 rounded-full bg-hik-emerald shrink-0"></span><span data-design-text-token="body-sm" class="font-body text-body-sm">Retail Aisle A</span></div>
+                <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-dark-outline">SD</span>
+              </li>
+            </ul>
+          </details>
+
+          <!-- Branch 3 -->
+          <details open class="group rounded-sm">
+            <summary class="flex items-center justify-between px-gutter-xs py-gutter-xs rounded-sm cursor-pointer hover:bg-dark-surface-container-high text-dark-on-surface">
+              <div class="flex items-center gap-gutter-xs">
+                <span class="material-symbols-outlined text-title-sm text-dark-amber">folder_open</span>
+                <span data-design-text-token="label-md" class="font-label text-label-md">LP-03 · Northgate Mall</span>
+              </div>
+              <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-dark-error tabular-nums">2/3</span>
+            </summary>
+            <ul class="pl-4 pr-1 py-gutter-2xs space-y-gutter-2xs">
+              <li class="flex items-center justify-between px-gutter-xs py-1 rounded-sm hover:bg-dark-surface-container text-dark-on-surface-variant cursor-pointer">
+                <div class="flex items-center gap-gutter-xs"><span class="w-2 h-2 rounded-full bg-hik-emerald shrink-0"></span><span data-design-text-token="body-sm" class="font-body text-body-sm">Mall Entry Gate</span></div>
+                <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-dark-outline">HD</span>
+              </li>
+              <li class="flex items-center justify-between px-gutter-xs py-1 rounded-sm hover:bg-dark-surface-container text-dark-on-surface-variant cursor-pointer">
+                <div class="flex items-center gap-gutter-xs"><span class="w-2 h-2 rounded-full bg-hik-emerald shrink-0"></span><span data-design-text-token="body-sm" class="font-body text-body-sm">OTC Health Shelves</span></div>
+                <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-dark-outline">SD</span>
+              </li>
+              <li class="flex items-center justify-between px-gutter-xs py-1 rounded-sm hover:bg-dark-surface-container text-dark-error cursor-pointer">
+                <div class="flex items-center gap-gutter-xs"><span class="w-2 h-2 rounded-full bg-hik-red shrink-0"></span><span data-design-text-token="body-sm" class="font-body text-body-sm">POS Terminal 02</span></div>
+                <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-dark-error">OFF</span>
+              </li>
+            </ul>
+          </details>
+
+          <!-- Branch 4 -->
+          <details class="group rounded-sm">
+            <summary class="flex items-center justify-between px-gutter-xs py-gutter-xs rounded-sm cursor-pointer hover:bg-dark-surface-container-high text-dark-on-surface">
+              <div class="flex items-center gap-gutter-xs">
+                <span class="material-symbols-outlined text-title-sm text-dark-amber">folder</span>
+                <span data-design-text-token="label-md" class="font-label text-label-md">LP-04 · Westside Plaza</span>
+              </div>
+              <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-dark-outline tabular-nums">3/3</span>
+            </summary>
+            <ul class="pl-4 pr-1 py-gutter-2xs space-y-gutter-2xs">
+              <li class="flex items-center justify-between px-gutter-xs py-1 rounded-sm hover:bg-dark-surface-container text-dark-on-surface-variant"><div class="flex items-center gap-gutter-xs"><span class="w-2 h-2 rounded-full bg-hik-emerald"></span><span data-design-text-token="body-sm" class="font-body text-body-sm">Drive-Thru Lane</span></div><span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-dark-outline">HD</span></li>
+              <li class="flex items-center justify-between px-gutter-xs py-1 rounded-sm hover:bg-dark-surface-container text-dark-on-surface-variant"><div class="flex items-center gap-gutter-xs"><span class="w-2 h-2 rounded-full bg-hik-emerald"></span><span data-design-text-token="body-sm" class="font-body text-body-sm">Compounding Lab</span></div><span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-dark-outline">HD</span></li>
+              <li class="flex items-center justify-between px-gutter-xs py-1 rounded-sm hover:bg-dark-surface-container text-dark-on-surface-variant"><div class="flex items-center gap-gutter-xs"><span class="w-2 h-2 rounded-full bg-hik-emerald"></span><span data-design-text-token="body-sm" class="font-body text-body-sm">Front Parking Lot</span></div><span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-dark-outline">SD</span></li>
+            </ul>
+          </details>
+
+          <!-- Branch 5 -->
+          <details class="group rounded-sm">
+            <summary class="flex items-center justify-between px-gutter-xs py-gutter-xs rounded-sm cursor-pointer hover:bg-dark-surface-container-high text-dark-on-surface">
+              <div class="flex items-center gap-gutter-xs">
+                <span class="material-symbols-outlined text-title-sm text-dark-amber">folder</span>
+                <span data-design-text-token="label-md" class="font-label text-label-md">LP-05 · Eastview Medical</span>
+              </div>
+              <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-dark-outline tabular-nums">3/3</span>
+            </summary>
+            <ul class="pl-4 pr-1 py-gutter-2xs space-y-gutter-2xs">
+              <li class="flex items-center justify-between px-gutter-xs py-1 rounded-sm hover:bg-dark-surface-container text-dark-on-surface-variant"><div class="flex items-center gap-gutter-xs"><span class="w-2 h-2 rounded-full bg-hik-emerald"></span><span data-design-text-token="body-sm" class="font-body text-body-sm">Waiting Lounge</span></div><span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-dark-outline">HD</span></li>
+              <li class="flex items-center justify-between px-gutter-xs py-1 rounded-sm hover:bg-dark-surface-container text-dark-on-surface-variant"><div class="flex items-center gap-gutter-xs"><span class="w-2 h-2 rounded-full bg-hik-emerald"></span><span data-design-text-token="body-sm" class="font-body text-body-sm">Cold Chain Fridge</span></div><span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-dark-outline">HD</span></li>
+              <li class="flex items-center justify-between px-gutter-xs py-1 rounded-sm hover:bg-dark-surface-container text-dark-on-surface-variant"><div class="flex items-center gap-gutter-xs"><span class="w-2 h-2 rounded-full bg-hik-emerald"></span><span data-design-text-token="body-sm" class="font-body text-body-sm">Rear Emergency Exit</span></div><span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-dark-outline">SD</span></li>
+            </ul>
+          </details>
+
+          <!-- Branch 6 -->
+          <details class="group rounded-sm">
+            <summary class="flex items-center justify-between px-gutter-xs py-gutter-xs rounded-sm cursor-pointer hover:bg-dark-surface-container-high text-dark-on-surface">
+              <div class="flex items-center gap-gutter-xs">
+                <span class="material-symbols-outlined text-title-sm text-dark-amber">folder</span>
+                <span data-design-text-token="label-md" class="font-label text-label-md">LP-06 · Harborview</span>
+              </div>
+              <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-dark-error tabular-nums">1/2</span>
+            </summary>
+            <ul class="pl-4 pr-1 py-gutter-2xs space-y-gutter-2xs">
+              <li class="flex items-center justify-between px-gutter-xs py-1 rounded-sm hover:bg-dark-surface-container text-dark-on-surface-variant"><div class="flex items-center gap-gutter-xs"><span class="w-2 h-2 rounded-full bg-hik-emerald"></span><span data-design-text-token="body-sm" class="font-body text-body-sm">Dispensary Desk</span></div><span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-dark-outline">HD</span></li>
+              <li class="flex items-center justify-between px-gutter-xs py-1 rounded-sm hover:bg-dark-surface-container text-dark-error"><div class="flex items-center gap-gutter-xs"><span class="w-2 h-2 rounded-full bg-hik-red"></span><span data-design-text-token="body-sm" class="font-body text-body-sm">Loading Bay Dock</span></div><span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-dark-error">OFF</span></li>
+            </ul>
+          </details>
+
+          <!-- Branch 7 -->
+          <details class="group rounded-sm">
+            <summary class="flex items-center justify-between px-gutter-xs py-gutter-xs rounded-sm cursor-pointer hover:bg-dark-surface-container-high text-dark-on-surface">
+              <div class="flex items-center gap-gutter-xs">
+                <span class="material-symbols-outlined text-title-sm text-dark-amber">folder</span>
+                <span data-design-text-token="label-md" class="font-label text-label-md">LP-07 · Central Depot</span>
+              </div>
+              <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-dark-outline tabular-nums">2/2</span>
+            </summary>
+            <ul class="pl-4 pr-1 py-gutter-2xs space-y-gutter-2xs">
+              <li class="flex items-center justify-between px-gutter-xs py-1 rounded-sm hover:bg-dark-surface-container text-dark-on-surface-variant"><div class="flex items-center gap-gutter-xs"><span class="w-2 h-2 rounded-full bg-hik-emerald"></span><span data-design-text-token="body-sm" class="font-body text-body-sm">Central Warehouse</span></div><span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-dark-outline">HD</span></li>
+              <li class="flex items-center justify-between px-gutter-xs py-1 rounded-sm hover:bg-dark-surface-container text-dark-on-surface-variant"><div class="flex items-center gap-gutter-xs"><span class="w-2 h-2 rounded-full bg-hik-emerald"></span><span data-design-text-token="body-sm" class="font-body text-body-sm">Dispatch Gate 01</span></div><span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-dark-outline">SD</span></li>
+            </ul>
+          </details>
+        </div>
+      </aside>
+
+      <!-- Collapsed Tree Re-open Button -->
+      <button id="expand-tree-btn" hidden type="button" aria-label="Expand Branch Tree" class="w-7 bg-dark-surface-container-low border-r border-dark-outline-variant flex items-center justify-center text-dark-on-surface-variant hover:bg-dark-surface-container-high hover:text-dark-on-surface">
+        <span class="material-symbols-outlined text-title-md">chevron_right</span>
+      </button>
+
+      <!-- Main Edge-to-Edge Video Matrix + Bottom Bar -->
+      <main class="flex-1 flex flex-col min-w-0 bg-deep-slate">
+        <!-- 4x5 Grid of 20 Dark Video Tiles -->
+        <div id="video-grid" class="flex-1 grid grid-cols-4 grid-rows-5 gap-gutter-2xs p-gutter-2xs bg-deep-slate">
+          <!-- Populated dynamically via clean inline script so all 20 tiles have consistent markup & hover toolbars -->
+        </div>
+
+        <!-- Bottom Control Bar -->
+        <footer class="h-11 px-gutter-md bg-dark-surface-container border-t border-dark-outline-variant flex items-center justify-between shrink-0">
+          <!-- Grid Layout Switcher -->
+          <div class="flex items-center gap-gutter-xs">
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-dark-outline mr-gutter-xs">LAYOUT</span>
+            <div class="flex items-center gap-gutter-2xs" role="group" aria-label="Grid Layout">
+              <button type="button" data-grid="1" class="grid-btn px-gutter-sm py-1 rounded-sm bg-dark-surface-container-low text-dark-on-surface-variant border border-dark-outline-variant hover:bg-dark-surface-container-high"><span data-design-text-token="mono-sm" class="font-mono text-mono-sm">1x1</span></button>
+              <button type="button" data-grid="2" class="grid-btn px-gutter-sm py-1 rounded-sm bg-dark-surface-container-low text-dark-on-surface-variant border border-dark-outline-variant hover:bg-dark-surface-container-high"><span data-design-text-token="mono-sm" class="font-mono text-mono-sm">2x2</span></button>
+              <button type="button" data-grid="3" class="grid-btn px-gutter-sm py-1 rounded-sm bg-dark-surface-container-low text-dark-on-surface-variant border border-dark-outline-variant hover:bg-dark-surface-container-high"><span data-design-text-token="mono-sm" class="font-mono text-mono-sm">3x3</span></button>
+              <button type="button" data-grid="4" class="grid-btn px-gutter-sm py-1 rounded-sm bg-dark-surface-container-low text-dark-on-surface-variant border border-dark-outline-variant hover:bg-dark-surface-container-high"><span data-design-text-token="mono-sm" class="font-mono text-mono-sm">4x4</span></button>
+              <button type="button" data-grid="5" class="grid-btn px-gutter-sm py-1 rounded-sm bg-dark-primary-container text-dark-on-primary-container border border-dark-primary"><span data-design-text-token="mono-sm" class="font-mono text-mono-sm">4x5</span></button>
+            </div>
+          </div>
+
+          <!-- Stream & Tour Controls -->
+          <div class="flex items-center gap-gutter-sm">
+            <button data-component-id="button-primary" data-component-type="button" data-component-variant="primary" type="button" class="inline-flex items-center gap-gutter-xs px-gutter-md py-1 rounded-sm bg-dark-primary-container text-dark-on-primary-container border border-dark-primary-container hover:opacity-90">
+              <span class="material-symbols-outlined text-title-sm" aria-hidden="true">play_arrow</span>
+              <span data-design-text-token="label-md" class="font-label text-label-md">Start All</span>
+            </button>
+            <button data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" type="button" class="inline-flex items-center gap-gutter-xs px-gutter-md py-1 rounded-sm bg-dark-surface-container-high text-dark-on-surface border border-dark-outline-variant hover:bg-dark-surface-container-highest">
+              <span class="material-symbols-outlined text-title-sm" aria-hidden="true">stop</span>
+              <span data-design-text-token="label-md" class="font-label text-label-md">Stop All</span>
+            </button>
+            <div class="h-5 w-px bg-dark-outline-variant"></div>
+            <button type="button" class="inline-flex items-center gap-gutter-xs px-gutter-md py-1 rounded-sm bg-dark-surface-container-high text-dark-on-surface border border-dark-outline-variant hover:bg-dark-surface-container-highest">
+              <span class="material-symbols-outlined text-title-sm text-hik-emerald" aria-hidden="true">autorenew</span>
+              <span data-design-text-token="label-md" class="font-label text-label-md">Auto-Sequence Tour</span>
+            </button>
+            <button data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" type="button" class="inline-flex items-center gap-gutter-xs px-gutter-md py-1 rounded-sm bg-dark-surface-container-high text-dark-on-surface border border-dark-outline-variant hover:bg-dark-surface-container-highest">
+              <span class="material-symbols-outlined text-title-sm" aria-hidden="true">tv</span>
+              <span data-design-text-token="label-md" class="font-label text-label-md">TV Fullscreen</span>
+            </button>
+          </div>
+        </footer>
+      </main>
+
+      <!-- Collapsible Right-Hand PTZ Controller Panel -->
+      <aside id="ptz-panel" class="w-60 shrink-0 bg-dark-surface-container-low border-l border-dark-outline-variant flex flex-col">
+        <div class="h-10 px-gutter-md flex items-center justify-between border-b border-dark-outline-variant bg-dark-surface-container shrink-0">
+          <span data-design-text-token="title-sm" class="font-headline text-title-sm text-dark-on-surface">PTZ Controller</span>
+          <button id="toggle-ptz-btn" type="button" aria-label="Collapse PTZ Panel" class="p-1 rounded-sm text-dark-on-surface-variant hover:bg-dark-surface-container-high hover:text-dark-on-surface">
+            <span class="material-symbols-outlined text-title-md">chevron_right</span>
+          </button>
+        </div>
+
+        <div class="p-gutter-md flex-1 flex flex-col gap-gutter-lg overflow-y-auto">
+          <!-- Active PTZ Camera -->
+          <div class="p-gutter-sm rounded-sm bg-dark-surface-container border border-dark-outline-variant flex flex-col gap-gutter-2xs">
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-dark-outline">ACTIVE CHANNEL</span>
+            <span id="ptz-active-cam" data-design-text-token="label-md" class="font-label text-label-md text-dark-on-surface">LP-01 · Dispensary Counter</span>
+            <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-hik-emerald">PTZ READY · 360° DOME</span>
+          </div>
+
+          <!-- 8-Way Directional Pad -->
+          <div class="flex flex-col items-center gap-gutter-sm">
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-dark-outline self-start">DIRECTIONAL PAD</span>
+            <div class="grid grid-cols-3 gap-gutter-xs p-gutter-sm rounded-md bg-dark-surface-container border border-dark-outline-variant">
+              <button type="button" aria-label="Pan Up-Left" class="w-11 h-11 rounded-sm bg-dark-surface-container-high hover:bg-dark-surface-container-highest border border-dark-outline-variant flex items-center justify-center text-dark-on-surface"><span class="material-symbols-outlined text-title-md">north_west</span></button>
+              <button type="button" aria-label="Tilt Up" class="w-11 h-11 rounded-sm bg-dark-surface-container-high hover:bg-dark-surface-container-highest border border-dark-outline-variant flex items-center justify-center text-dark-on-surface"><span class="material-symbols-outlined text-title-md">north</span></button>
+              <button type="button" aria-label="Pan Up-Right" class="w-11 h-11 rounded-sm bg-dark-surface-container-high hover:bg-dark-surface-container-highest border border-dark-outline-variant flex items-center justify-center text-dark-on-surface"><span class="material-symbols-outlined text-title-md">north_east</span></button>
+
+              <button type="button" aria-label="Pan Left" class="w-11 h-11 rounded-sm bg-dark-surface-container-high hover:bg-dark-surface-container-highest border border-dark-outline-variant flex items-center justify-center text-dark-on-surface"><span class="material-symbols-outlined text-title-md">west</span></button>
+              <button type="button" aria-label="Auto Scan" class="w-11 h-11 rounded-sm bg-dark-primary-container hover:opacity-90 border border-dark-primary flex items-center justify-center text-dark-on-primary-container"><span class="material-symbols-outlined text-title-md">360</span></button>
+              <button type="button" aria-label="Pan Right" class="w-11 h-11 rounded-sm bg-dark-surface-container-high hover:bg-dark-surface-container-highest border border-dark-outline-variant flex items-center justify-center text-dark-on-surface"><span class="material-symbols-outlined text-title-md">east</span></button>
+
+              <button type="button" aria-label="Pan Down-Left" class="w-11 h-11 rounded-sm bg-dark-surface-container-high hover:bg-dark-surface-container-highest border border-dark-outline-variant flex items-center justify-center text-dark-on-surface"><span class="material-symbols-outlined text-title-md">south_west</span></button>
+              <button type="button" aria-label="Tilt Down" class="w-11 h-11 rounded-sm bg-dark-surface-container-high hover:bg-dark-surface-container-highest border border-dark-outline-variant flex items-center justify-center text-dark-on-surface"><span class="material-symbols-outlined text-title-md">south</span></button>
+              <button type="button" aria-label="Pan Down-Right" class="w-11 h-11 rounded-sm bg-dark-surface-container-high hover:bg-dark-surface-container-highest border border-dark-outline-variant flex items-center justify-center text-dark-on-surface"><span class="material-symbols-outlined text-title-md">south_east</span></button>
+            </div>
+          </div>
+
+          <!-- Zoom +/- Controls -->
+          <div class="flex flex-col gap-gutter-xs">
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-dark-outline">OPTICAL ZOOM</span>
+            <div class="grid grid-cols-2 gap-gutter-xs">
+              <button type="button" class="flex items-center justify-center gap-gutter-xs py-gutter-xs rounded-sm bg-dark-surface-container-high hover:bg-dark-surface-container-highest border border-dark-outline-variant text-dark-on-surface">
+                <span class="material-symbols-outlined text-title-md" aria-hidden="true">zoom_in</span>
+                <span data-design-text-token="label-md" class="font-label text-label-md">Zoom +</span>
+              </button>
+              <button type="button" class="flex items-center justify-center gap-gutter-xs py-gutter-xs rounded-sm bg-dark-surface-container-high hover:bg-dark-surface-container-highest border border-dark-outline-variant text-dark-on-surface">
+                <span class="material-symbols-outlined text-title-md" aria-hidden="true">zoom_out</span>
+                <span data-design-text-token="label-md" class="font-label text-label-md">Zoom -</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Preset Selector -->
+          <div class="flex flex-col gap-gutter-xs">
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-dark-outline">PRESET SELECTOR</span>
+            <select aria-label="PTZ Preset" class="w-full rounded-sm bg-dark-surface-container-lowest border border-dark-outline-variant px-gutter-sm py-gutter-xs text-body-sm text-dark-on-surface focus:border-dark-primary focus:ring-1 focus:ring-dark-primary">
+              <option>01 · Dispensary Main Counter</option>
+              <option>02 · Narcotics Vault Door</option>
+              <option>03 · Cash Register 01</option>
+              <option>04 · Wide Floor Overview</option>
+            </select>
+            <div class="grid grid-cols-2 gap-gutter-xs mt-gutter-2xs">
+              <button type="button" class="py-1 rounded-sm bg-dark-primary-container text-dark-on-primary-container border border-dark-primary hover:opacity-90"><span data-design-text-token="label-md" class="font-label text-label-md">Call Preset</span></button>
+              <button type="button" class="py-1 rounded-sm bg-dark-surface-container-high text-dark-on-surface border border-dark-outline-variant hover:bg-dark-surface-container-highest"><span data-design-text-token="label-md" class="font-label text-label-md">Set Preset</span></button>
+            </div>
+          </div>
+        </div>
+      </aside>
+
+      <!-- Collapsed PTZ Re-open Button -->
+      <button id="expand-ptz-btn" hidden type="button" aria-label="Expand PTZ Panel" class="w-7 bg-dark-surface-container-low border-l border-dark-outline-variant flex items-center justify-center text-dark-on-surface-variant hover:bg-dark-surface-container-high hover:text-dark-on-surface">
+        <span class="material-symbols-outlined text-title-md">chevron_left</span>
+      </button>
+
+    </div>
+  </div>
+
+  <script data-stitch-original-script="84cf1380682d6990===../../images/cam_dispensary.jpg|||51b71ec35129f6a5===../../images/cam_entrance.jpg|||e43cc248f334566e===../../images/cam_counter.jpg|||766402af3b49aa50===../../images/cam_stockroom.jpg|||51b71ec35129f6a5===../../images/cam_entrance.jpg|||e43cc248f334566e===../../images/cam_counter.jpg|||b450c812ccc071ca===../../images/cam_aisle.jpg|||51b71ec35129f6a5===../../images/cam_entrance.jpg|||b450c812ccc071ca===../../images/cam_aisle.jpg|||421c2d3c4305b1ef===../../images/cam_parking.jpg|||84cf1380682d6990===../../images/cam_dispensary.jpg|||421c2d3c4305b1ef===../../images/cam_parking.jpg|||e43cc248f334566e===../../images/cam_counter.jpg|||766402af3b49aa50===../../images/cam_stockroom.jpg|||51b71ec35129f6a5===../../images/cam_entrance.jpg|||84cf1380682d6990===../../images/cam_dispensary.jpg|||766402af3b49aa50===../../images/cam_stockroom.jpg|||421c2d3c4305b1ef===../../images/cam_parking.jpg">
+    (function() {
+      const cameras = [
+        { id: 'CAM-01', name: 'LP-01 · Dispensary Counter', stream: 'HD', online: true, img: 'https://lh3.googleusercontent.com/aida/ALJJyrC70wNdt1EkHly5i3o0WpI_0dUz6SrVyPmeLJclXuDCf4vIaeK9oDYHW_mJP1jwpagACZ-f9dwXnrxKCtBav3gZAp_V0IntMvE3I--c9yMPNNhIjzsjQ0w5H9ZZGr7ktFtdEgWUx6xwpKyH8jI8IgGC44-2M_PmbRsp9w_rDBkHkQUNqCST53b4MGOUU2o0y_YPu0j2Xb5sVJ77Vh4C45un2T8J-JaaxPCw-bEjscIswzKP2wxRgA' },
+        { id: 'CAM-02', name: 'LP-01 · Main Entrance', stream: 'HD', online: true, img: 'https://lh3.googleusercontent.com/aida/ALJJyrCV1avJzTzZa2ywVQ4DecnBkfqjkKuNp5ODZU2HJRGPoY3i57SQhCtlN0-pROZsbI_U9Z2QTVkRpC4SanvOpluiFWIVF9RZT6ELhcn27-2zVDRiA5L5a2oAShrGf1ZPqUhot15liKAB-uDyUkeDqdnHuERW0VeZiuisZRPf-Yz8fwaxco2R0vLkwsRVg3VDolN40jDq-jdy1irY9QH0f2TP2Sm7EgHgjXq4Z4V6WRtgfs7DzcI' },
+        { id: 'CAM-03', name: 'LP-01 · Cash Register 01', stream: 'HD', online: true, img: 'https://lh3.googleusercontent.com/aida/ALJJyrALmJVBNrhfzH1-JikvKV2NKU2C7NAw_enwUIZaa3koIIJEAKD272RuC-2zvYvo69cRSSeSodNRfdTnOFNjVNV24uG_7ymkL0Hu8MgS88UAK2tNySgdNCJZdaOLxg24P9_UcOS8iJc-APtrXuzhqhjqYhxnoqAHDhLnvCp3q4fnrR10iTByy5gHLEgtudCUmMT-8Uqnom2WqjrU9XEC5b9DudmBmwFCR-ddspOvZAGTVjozDQ' },
+        { id: 'CAM-04', name: 'LP-01 · Vault Storage', stream: 'SD', online: true, img: 'https://lh3.googleusercontent.com/aida/ALJJyrAmVzpOgDb4vbC5Ev7NGwAx9wf3zsGDCFGq_8qKyB11-Esil4JOk4-W1MnS2QVYKGnjbD7DacrFmpfUGYackIVGDao8o0ZkF8Xw7zu4fzd9u0_cG9GwsugEop2ALBZKwReNvKe9orL34lALi73u_bxyoa59MGPexv4QKvsxvCFDyOFodADOVs5bBO_hHdkWk_Irzo_rQEyC2Yv58ynt9riNcPRlkBnB785rcJVFXMEQ4CiZGCeY' },
+        { id: 'CAM-05', name: 'LP-02 · Reception Lobby', stream: 'HD', online: true, img: 'https://lh3.googleusercontent.com/aida/ALJJyrCV1avJzTzZa2ywVQ4DecnBkfqjkKuNp5ODZU2HJRGPoY3i57SQhCtlN0-pROZsbI_U9Z2QTVkRpC4SanvOpluiFWIVF9RZT6ELhcn27-2zVDRiA5L5a2oAShrGf1ZPqUhot15liKAB-uDyUkeDqdnHuERW0VeZiuisZRPf-Yz8fwaxco2R0vLkwsRVg3VDolN40jDq-jdy1irY9QH0f2TP2Sm7EgHgjXq4Z4V6WRtgfs7DzcI' },
+        { id: 'CAM-06', name: 'LP-02 · Rx Pickup Window', stream: 'HD', online: true, img: 'https://lh3.googleusercontent.com/aida/ALJJyrALmJVBNrhfzH1-JikvKV2NKU2C7NAw_enwUIZaa3koIIJEAKD272RuC-2zvYvo69cRSSeSodNRfdTnOFNjVNV24uG_7ymkL0Hu8MgS88UAK2tNySgdNCJZdaOLxg24P9_UcOS8iJc-APtrXuzhqhjqYhxnoqAHDhLnvCp3q4fnrR10iTByy5gHLEgtudCUmMT-8Uqnom2WqjrU9XEC5b9DudmBmwFCR-ddspOvZAGTVjozDQ' },
+        { id: 'CAM-07', name: 'LP-02 · Retail Aisle A', stream: 'SD', online: true, img: 'https://lh3.googleusercontent.com/aida/ALJJyrBIO-tq-W6zJii3qRV5Qf-SdrQ1VBHoSepyto3UEnndad9djVXvfRR6Bow2lwsSMODkSxJONXYyoCuaTcKYEm7sKjlvuHcBSxl7JbpAjhBfUnhOvznx7l3wprTUmWMyNPbo3Wz5paDD_KmVxBVuqZu2yOeg92ezN-rXOm_Q0LZs-wq-SIe1ts0o9v7pmGe0NZeD8iI0jkFqBuUfXo2RFp3HXJu7_TBcO35lwB1XVVGFDkc' },
+        { id: 'CAM-08', name: 'LP-03 · Mall Entry Gate', stream: 'HD', online: true, img: 'https://lh3.googleusercontent.com/aida/ALJJyrCV1avJzTzZa2ywVQ4DecnBkfqjkKuNp5ODZU2HJRGPoY3i57SQhCtlN0-pROZsbI_U9Z2QTVkRpC4SanvOpluiFWIVF9RZT6ELhcn27-2zVDRiA5L5a2oAShrGf1ZPqUhot15liKAB-uDyUkeDqdnHuERW0VeZiuisZRPf-Yz8fwaxco2R0vLkwsRVg3VDolN40jDq-jdy1irY9QH0f2TP2Sm7EgHgjXq4Z4V6WRtgfs7DzcI' },
+        { id: 'CAM-09', name: 'LP-03 · OTC Health Shelves', stream: 'SD', online: true, img: 'https://lh3.googleusercontent.com/aida/ALJJyrBIO-tq-W6zJii3qRV5Qf-SdrQ1VBHoSepyto3UEnndad9djVXvfRR6Bow2lwsSMODkSxJONXYyoCuaTcKYEm7sKjlvuHcBSxl7JbpAjhBfUnhOvznx7l3wprTUmWMyNPbo3Wz5paDD_KmVxBVuqZu2yOeg92ezN-rXOm_Q0LZs-wq-SIe1ts0o9v7pmGe0NZeD8iI0jkFqBuUfXo2RFp3HXJu7_TBcO35lwB1XVVGFDkc' },
+        { id: 'CAM-10', name: 'LP-03 · POS Terminal 02', stream: 'SD', online: false, img: '' },
+        { id: 'CAM-11', name: 'LP-04 · Drive-Thru Lane', stream: 'HD', online: true, img: 'https://lh3.googleusercontent.com/aida/ALJJyrB0c6KxitaMvJk91J24swFU13TfZiLhl_JQ2hGK63gRPxv-38U0xZLDGgMMCukUF6-LtVSawf_7uXXkugO0f00t8B5yz8Uvo1Gi1LILx_4E7Gbs2xR3mw_8Ge74cvHNeyU39jtHCE3NWd2TVimmabfJ3t_M2gfVcpNkaupVVnq3Z1PL6Y_CJRuC4I2AX7mE9JmvLc_F_yJzEIKAgqnULmQKoF6YqaFXTDdQmY3VM_aKu3Ci' },
+        { id: 'CAM-12', name: 'LP-04 · Compounding Lab', stream: 'HD', online: true, img: 'https://lh3.googleusercontent.com/aida/ALJJyrC70wNdt1EkHly5i3o0WpI_0dUz6SrVyPmeLJclXuDCf4vIaeK9oDYHW_mJP1jwpagACZ-f9dwXnrxKCtBav3gZAp_V0IntMvE3I--c9yMPNNhIjzsjQ0w5H9ZZGr7ktFtdEgWUx6xwpKyH8jI8IgGC44-2M_PmbRsp9w_rDBkHkQUNqCST53b4MGOUU2o0y_YPu0j2Xb5sVJ77Vh4C45un2T8J-JaaxPCw-bEjscIswzKP2wxRgA' },
+        { id: 'CAM-13', name: 'LP-04 · Front Parking Lot', stream: 'SD', online: true, img: 'https://lh3.googleusercontent.com/aida/ALJJyrB0c6KxitaMvJk91J24swFU13TfZiLhl_JQ2hGK63gRPxv-38U0xZLDGgMMCukUF6-LtVSawf_7uXXkugO0f00t8B5yz8Uvo1Gi1LILx_4E7Gbs2xR3mw_8Ge74cvHNeyU39jtHCE3NWd2TVimmabfJ3t_M2gfVcpNkaupVVnq3Z1PL6Y_CJRuC4I2AX7mE9JmvLc_F_yJzEIKAgqnULmQKoF6YqaFXTDdQmY3VM_aKu3Ci' },
+        { id: 'CAM-14', name: 'LP-05 · Waiting Lounge', stream: 'HD', online: true, img: 'https://lh3.googleusercontent.com/aida/ALJJyrALmJVBNrhfzH1-JikvKV2NKU2C7NAw_enwUIZaa3koIIJEAKD272RuC-2zvYvo69cRSSeSodNRfdTnOFNjVNV24uG_7ymkL0Hu8MgS88UAK2tNySgdNCJZdaOLxg24P9_UcOS8iJc-APtrXuzhqhjqYhxnoqAHDhLnvCp3q4fnrR10iTByy5gHLEgtudCUmMT-8Uqnom2WqjrU9XEC5b9DudmBmwFCR-ddspOvZAGTVjozDQ' },
+        { id: 'CAM-15', name: 'LP-05 · Cold Chain Fridge', stream: 'HD', online: true, img: 'https://lh3.googleusercontent.com/aida/ALJJyrAmVzpOgDb4vbC5Ev7NGwAx9wf3zsGDCFGq_8qKyB11-Esil4JOk4-W1MnS2QVYKGnjbD7DacrFmpfUGYackIVGDao8o0ZkF8Xw7zu4fzd9u0_cG9GwsugEop2ALBZKwReNvKe9orL34lALi73u_bxyoa59MGPexv4QKvsxvCFDyOFodADOVs5bBO_hHdkWk_Irzo_rQEyC2Yv58ynt9riNcPRlkBnB785rcJVFXMEQ4CiZGCeY' },
+        { id: 'CAM-16', name: 'LP-05 · Rear Emergency Exit', stream: 'SD', online: true, img: 'https://lh3.googleusercontent.com/aida/ALJJyrCV1avJzTzZa2ywVQ4DecnBkfqjkKuNp5ODZU2HJRGPoY3i57SQhCtlN0-pROZsbI_U9Z2QTVkRpC4SanvOpluiFWIVF9RZT6ELhcn27-2zVDRiA5L5a2oAShrGf1ZPqUhot15liKAB-uDyUkeDqdnHuERW0VeZiuisZRPf-Yz8fwaxco2R0vLkwsRVg3VDolN40jDq-jdy1irY9QH0f2TP2Sm7EgHgjXq4Z4V6WRtgfs7DzcI' },
+        { id: 'CAM-17', name: 'LP-06 · Dispensary Desk', stream: 'HD', online: true, img: 'https://lh3.googleusercontent.com/aida/ALJJyrC70wNdt1EkHly5i3o0WpI_0dUz6SrVyPmeLJclXuDCf4vIaeK9oDYHW_mJP1jwpagACZ-f9dwXnrxKCtBav3gZAp_V0IntMvE3I--c9yMPNNhIjzsjQ0w5H9ZZGr7ktFtdEgWUx6xwpKyH8jI8IgGC44-2M_PmbRsp9w_rDBkHkQUNqCST53b4MGOUU2o0y_YPu0j2Xb5sVJ77Vh4C45un2T8J-JaaxPCw-bEjscIswzKP2wxRgA' },
+        { id: 'CAM-18', name: 'LP-06 · Loading Bay Dock', stream: 'SD', online: false, img: '' },
+        { id: 'CAM-19', name: 'LP-07 · Central Warehouse', stream: 'HD', online: true, img: 'https://lh3.googleusercontent.com/aida/ALJJyrAmVzpOgDb4vbC5Ev7NGwAx9wf3zsGDCFGq_8qKyB11-Esil4JOk4-W1MnS2QVYKGnjbD7DacrFmpfUGYackIVGDao8o0ZkF8Xw7zu4fzd9u0_cG9GwsugEop2ALBZKwReNvKe9orL34lALi73u_bxyoa59MGPexv4QKvsxvCFDyOFodADOVs5bBO_hHdkWk_Irzo_rQEyC2Yv58ynt9riNcPRlkBnB785rcJVFXMEQ4CiZGCeY' },
+        { id: 'CAM-20', name: 'LP-07 · Dispatch Gate 01', stream: 'SD', online: true, img: 'https://lh3.googleusercontent.com/aida/ALJJyrB0c6KxitaMvJk91J24swFU13TfZiLhl_JQ2hGK63gRPxv-38U0xZLDGgMMCukUF6-LtVSawf_7uXXkugO0f00t8B5yz8Uvo1Gi1LILx_4E7Gbs2xR3mw_8Ge74cvHNeyU39jtHCE3NWd2TVimmabfJ3t_M2gfVcpNkaupVVnq3Z1PL6Y_CJRuC4I2AX7mE9JmvLc_F_yJzEIKAgqnULmQKoF6YqaFXTDdQmY3VM_aKu3Ci' }
+      ];
+
+      const grid = document.getElementById('video-grid');
+      const ptzActiveLabel = document.getElementById('ptz-active-cam');
+      let selectedIndex = 0;
+
+      function renderTiles(limit) {
+        grid.innerHTML = '';
+        cameras.slice(0, limit).forEach((cam, idx) => {
+          const tile = document.createElement('div');
+          tile.className = 'cam-tile group relative bg-dark-surface-container-lowest border overflow-hidden cursor-pointer flex flex-col justify-between min-h-[120px] ' +
+            (idx === selectedIndex ? 'border-dark-primary' : 'border-dark-outline-variant hover:border-dark-outline');
+          tile.setAttribute('data-selected', idx === selectedIndex ? 'true' : 'false');
+
+          const mediaHtml = cam.online
+            ? `<img src="${cam.img}" alt="${cam.name}" class="absolute inset-0 w-full h-full object-cover opacity-85">`
+            : `<div class="absolute inset-0 bg-dark-surface-container-lowest flex flex-col items-center justify-center gap-1">
+                 <span class="material-symbols-outlined text-headline-lg text-hik-red" aria-hidden="true">videocam_off</span>
+                 <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-hik-red">NO SIGNAL</span>
+               </div>`;
+
+          const dotClass = cam.online ? 'bg-hik-emerald' : 'bg-hik-red';
+          const badgeClass = cam.stream === 'HD'
+            ? 'bg-dark-primary-container text-dark-on-primary-container border-dark-primary'
+            : 'bg-dark-surface-container-highest text-dark-on-surface border-dark-outline-variant';
+
+          tile.innerHTML = `
+            ${mediaHtml}
+            <div class="relative z-10 flex items-center justify-between px-gutter-xs py-gutter-2xs bg-deep-slate/80 border-b border-dark-outline-variant/60">
+              <div class="flex items-center gap-gutter-xs min-w-0">
+                <span class="w-2 h-2 rounded-full ${dotClass} shrink-0"></span>
+                <span data-design-text-token="label-sm" class="font-label text-label-sm text-dark-on-surface truncate">${cam.name}</span>
+              </div>
+              <span data-design-text-token="mono-sm" class="font-mono text-mono-sm px-1 rounded-xs border ${badgeClass} shrink-0">${cam.stream}</span>
+            </div>
+            <div class="cam-hover-bar relative z-10 opacity-0 transition-opacity duration-overlay-reveal flex items-center justify-between px-gutter-xs py-gutter-2xs bg-deep-slate/90 border-t border-dark-outline-variant/60">
+              <div class="flex items-center gap-gutter-2xs">
+                <button type="button" title="Play/Stop" aria-label="Play or Stop" class="p-1 rounded-xs text-dark-on-surface hover:bg-dark-surface-container-high"><span class="material-symbols-outlined text-title-sm">stop</span></button>
+                <button type="button" title="Audio Mute" aria-label="Mute Audio" class="p-1 rounded-xs text-dark-on-surface hover:bg-dark-surface-container-high"><span class="material-symbols-outlined text-title-sm">volume_off</span></button>
+                <button type="button" title="Two-Way Mic" aria-label="Two-Way Mic" class="p-1 rounded-xs text-dark-on-surface hover:bg-dark-surface-container-high"><span class="material-symbols-outlined text-title-sm">mic</span></button>
+                <button type="button" title="Snapshot" aria-label="Snapshot" class="p-1 rounded-xs text-dark-on-surface hover:bg-dark-surface-container-high"><span class="material-symbols-outlined text-title-sm">photo_camera</span></button>
+                <button type="button" title="Local Record" aria-label="Local Record" class="p-1 rounded-xs text-hik-red hover:bg-dark-surface-container-high"><span class="material-symbols-outlined text-title-sm" style="font-variation-settings: 'FILL' 1;">fiber_manual_record</span></button>
+                <button type="button" title="Digital Zoom" aria-label="Digital Zoom" class="p-1 rounded-xs text-dark-on-surface hover:bg-dark-surface-container-high"><span class="material-symbols-outlined text-title-sm">zoom_in</span></button>
+              </div>
+              <button type="button" title="Fullscreen" aria-label="Fullscreen" class="p-1 rounded-xs text-dark-on-surface hover:bg-dark-surface-container-high"><span class="material-symbols-outlined text-title-sm">fullscreen</span></button>
+            </div>
+          `;
+
+          tile.addEventListener('click', () => {
+            selectedIndex = idx;
+            ptzActiveLabel.textContent = cam.name;
+            renderTiles(limit);
+          });
+          grid.appendChild(tile);
+        });
+      }
+
+      renderTiles(20);
+
+      // Grid layout switcher
+      document.querySelectorAll('.grid-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const mode = btn.getAttribute('data-grid');
+          document.querySelectorAll('.grid-btn').forEach(b => {
+            b.className = 'grid-btn px-gutter-sm py-1 rounded-sm bg-dark-surface-container-low text-dark-on-surface-variant border border-dark-outline-variant hover:bg-dark-surface-container-high';
+          });
+          btn.className = 'grid-btn px-gutter-sm py-1 rounded-sm bg-dark-primary-container text-dark-on-primary-container border border-dark-primary';
+
+          if (mode === '1') {
+            grid.className = 'flex-1 grid grid-cols-1 grid-rows-1 gap-gutter-2xs p-gutter-2xs bg-deep-slate';
+            renderTiles(1);
+          } else if (mode === '2') {
+            grid.className = 'flex-1 grid grid-cols-2 grid-rows-2 gap-gutter-2xs p-gutter-2xs bg-deep-slate';
+            renderTiles(4);
+          } else if (mode === '3') {
+            grid.className = 'flex-1 grid grid-cols-3 grid-rows-3 gap-gutter-2xs p-gutter-2xs bg-deep-slate';
+            renderTiles(9);
+          } else if (mode === '4') {
+            grid.className = 'flex-1 grid grid-cols-4 grid-rows-4 gap-gutter-2xs p-gutter-2xs bg-deep-slate';
+            renderTiles(16);
+          } else {
+            grid.className = 'flex-1 grid grid-cols-4 grid-rows-5 gap-gutter-2xs p-gutter-2xs bg-deep-slate';
+            renderTiles(20);
+          }
+        });
+      });
+
+      // Collapsible panels
+      const treePanel = document.getElementById('tree-panel');
+      const expandTreeBtn = document.getElementById('expand-tree-btn');
+      document.getElementById('toggle-tree-btn').addEventListener('click', () => {
+        treePanel.hidden = true;
+        expandTreeBtn.hidden = false;
+      });
+      expandTreeBtn.addEventListener('click', () => {
+        treePanel.hidden = false;
+        expandTreeBtn.hidden = true;
+      });
+
+      const ptzPanel = document.getElementById('ptz-panel');
+      const expandPtzBtn = document.getElementById('expand-ptz-btn');
+      document.getElementById('toggle-ptz-btn').addEventListener('click', () => {
+        ptzPanel.hidden = true;
+        expandPtzBtn.hidden = false;
+      });
+      expandPtzBtn.addEventListener('click', () => {
+        ptzPanel.hidden = false;
+        expandPtzBtn.hidden = true;
+      });
+    })();
+  </script>
+
+
+</body></html>

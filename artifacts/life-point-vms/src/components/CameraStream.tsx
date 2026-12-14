@@ -1,0 +1,337 @@
+import { useEffect, useRef, useState } from 'react';
+import type { Camera } from '@/lib/roster';
+import { VideoOff } from 'lucide-react';
+
+type Props = {
+  camera: Camera;
+  host?: string | null;
+  source?: string;
+  onStatus?: (status: string) => void;
+  muted?: boolean;
+  playing?: boolean;
+  playbackRate?: number;
+  onTimeUpdate?: (seconds: number) => void;
+};
+type SignalPacket = { type?: string; value?: string };
+
+const MSE_CODECS =
+  'avc1.640029,avc1.64002A,avc1.640033,hvc1.1.6.L153.B0,mp4a.40.2,mp4a.40.5,flac,opus';
+
+export default function CameraStream({
+  camera,
+  host,
+  source,
+  onStatus,
+  muted = true,
+  playing = true,
+  playbackRate = 1,
+  onTimeUpdate,
+}: Props) {
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const mediaStreamRef = useRef<MediaStream | null>(null);
+  const onStatusRef = useRef(onStatus);
+  const onTimeUpdateRef = useRef(onTimeUpdate);
+  const [status, setStatus] = useState(
+    !camera.online && !source
+      ? 'disabled'
+      : camera.stream_key && host
+        ? 'connecting'
+        : 'configuration',
+  );
+
+  onStatusRef.current = onStatus;
+  onTimeUpdateRef.current = onTimeUpdate;
+
+  useEffect(() => {
+    const video = videoRef.current;
+    if (status === 'live' && video && mediaStreamRef.current) {
+      video.srcObject = mediaStreamRef.current;
+      video.playbackRate = playbackRate;
+      if (playing) void video.play().catch(() => undefined);
+      else video.pause();
+    }
+  }, [status, playing, playbackRate]);
+
+  useEffect(() => {
+    let active = true;
+    let reconnectTimer: ReturnType<typeof setTimeout> | undefined;
+    let negotiationTimer: ReturnType<typeof setTimeout> | undefined;
+    let pc: RTCPeerConnection | null = null;
+    let ws: WebSocket | null = null;
+    let mseUrl: string | null = null;
+    let mseSource: MediaSource | null = null;
+    let mseBuffer: SourceBuffer | null = null;
+    let mseRequested = false;
+    const fragmentQueue: ArrayBuffer[] = [];
+
+    const updateStatus = (value: string) => {
+      if (!active) return;
+      setStatus(value);
+      onStatusRef.current?.(value);
+    };
+
+    const hostName = host
+      ?.replace(/^https?:\/\//i, '')
+      .replace(/\/+$/, '')
+      .replace(/:1984$/, '');
+    const streamKey = source?.trim() || camera.stream_key?.trim();
+
+    if (!camera.online && !source) {
+      updateStatus('disabled');
+      return () => {
+        active = false;
+      };
+    }
+
+    if (!hostName || !streamKey) {
+      updateStatus('configuration');
+      return () => {
+        active = false;
+      };
+    }
+
+    const clearMedia = () => {
+      pc?.close();
+      pc = null;
+      if (videoRef.current) {
+        videoRef.current.pause();
+        videoRef.current.srcObject = null;
+        videoRef.current.removeAttribute('src');
+        videoRef.current.load();
+      }
+      mediaStreamRef.current = null;
+      if (mseUrl) URL.revokeObjectURL(mseUrl);
+      mseUrl = null;
+      mseSource = null;
+      mseBuffer = null;
+      fragmentQueue.length = 0;
+    };
+
+    const requestMse = () => {
+      if (mseRequested || !ws || ws.readyState !== WebSocket.OPEN) return;
+      mseRequested = true;
+      if (negotiationTimer) clearTimeout(negotiationTimer);
+      pc?.close();
+      pc = null;
+      try {
+        ws.send(JSON.stringify({ type: 'mse', value: MSE_CODECS }));
+        negotiationTimer = setTimeout(() => {
+          updateStatus('offline');
+          ws?.close();
+        }, 7000);
+      } catch {
+        updateStatus('offline');
+        ws.close();
+      }
+    };
+
+    const flushFragments = () => {
+      if (!mseBuffer || mseBuffer.updating || !fragmentQueue.length) return;
+      const next = fragmentQueue.shift();
+      if (!next) return;
+      try {
+        mseBuffer.appendBuffer(next);
+      } catch {
+        fragmentQueue.unshift(next);
+      }
+    };
+
+    const start = async () => {
+      updateStatus('connecting');
+      mseRequested = false;
+      try {
+        const socketUrl = new URL(`wss://${hostName}:1984/api/ws`);
+        socketUrl.searchParams.set('src', streamKey);
+        ws = new WebSocket(socketUrl);
+        ws.binaryType = 'arraybuffer';
+
+        ws.onopen = async () => {
+          if (!active || !ws || ws.readyState !== WebSocket.OPEN) return;
+          if (!window.RTCPeerConnection) {
+            requestMse();
+            return;
+          }
+          try {
+            pc = new RTCPeerConnection({ iceServers: [] });
+            pc.addTransceiver('video', { direction: 'recvonly' });
+            pc.addTransceiver('audio', { direction: 'recvonly' });
+            pc.ontrack = (event) => {
+              mediaStreamRef.current = event.streams[0] ?? null;
+              if (mediaStreamRef.current) updateStatus('live');
+            };
+            const offer = await pc.createOffer();
+            await pc.setLocalDescription(offer);
+            await new Promise<void>((resolve) => {
+              if (pc?.iceGatheringState === 'complete') {
+                resolve();
+                return;
+              }
+              const timeout = setTimeout(resolve, 3000);
+              pc!.onicegatheringstatechange = () => {
+                if (pc?.iceGatheringState === 'complete') {
+                  clearTimeout(timeout);
+                  resolve();
+                }
+              };
+            });
+            if (!active || !pc || !ws || ws.readyState !== WebSocket.OPEN) return;
+            ws.send(
+              JSON.stringify({
+                type: 'webrtc/offer',
+                value: pc.localDescription?.sdp,
+              }),
+            );
+            negotiationTimer = setTimeout(requestMse, 7000);
+          } catch {
+            requestMse();
+          }
+        };
+
+        ws.onmessage = async (event) => {
+          if (!active) return;
+          if (typeof event.data !== 'string') {
+            if (event.data instanceof ArrayBuffer && mseBuffer) {
+              fragmentQueue.push(event.data);
+              flushFragments();
+            }
+            return;
+          }
+
+          try {
+            const packet = JSON.parse(event.data) as SignalPacket;
+            if (packet.type === 'webrtc/answer' && packet.value && pc) {
+              if (negotiationTimer) clearTimeout(negotiationTimer);
+              try {
+                await pc.setRemoteDescription({
+                  type: 'answer',
+                  sdp: packet.value,
+                });
+                updateStatus('live');
+              } catch {
+                requestMse();
+              }
+            } else if (
+              packet.type === 'webrtc/candidate' &&
+              packet.value &&
+              pc
+            ) {
+              await pc.addIceCandidate(
+                new RTCIceCandidate({
+                  candidate: packet.value,
+                  sdpMLineIndex: 0,
+                  sdpMid: '0',
+                }),
+              );
+            } else if (
+              packet.type === 'mse' &&
+              packet.value &&
+              videoRef.current
+            ) {
+              if (negotiationTimer) clearTimeout(negotiationTimer);
+              mseSource = new MediaSource();
+              mseUrl = URL.createObjectURL(mseSource);
+              videoRef.current.src = mseUrl;
+              mseSource.addEventListener(
+                'sourceopen',
+                () => {
+                  try {
+                    if (!mseSource || !MediaSource.isTypeSupported(packet.value!)) {
+                      throw new Error('Unsupported MSE codec');
+                    }
+                    mseBuffer = mseSource.addSourceBuffer(packet.value!);
+                    mseBuffer.addEventListener('updateend', flushFragments);
+                    void videoRef.current?.play().catch(() => undefined);
+                    updateStatus('live');
+                    flushFragments();
+                  } catch {
+                    updateStatus('offline');
+                  }
+                },
+                { once: true },
+              );
+            } else if (packet.type === 'error') {
+              if (!mseRequested) requestMse();
+              else {
+                updateStatus('offline');
+                ws?.close();
+              }
+            }
+          } catch {
+            // Ignore malformed or unrelated websocket packets.
+          }
+        };
+
+        ws.onerror = () => {
+          updateStatus('offline');
+          ws?.close();
+        };
+        ws.onclose = () => {
+          if (negotiationTimer) clearTimeout(negotiationTimer);
+          clearMedia();
+          if (active) {
+            updateStatus('offline');
+            reconnectTimer = setTimeout(start, 5000);
+          }
+        };
+      } catch {
+        updateStatus('offline');
+        reconnectTimer = setTimeout(start, 5000);
+      }
+    };
+
+    void start();
+    return () => {
+      active = false;
+      if (reconnectTimer) clearTimeout(reconnectTimer);
+      if (negotiationTimer) clearTimeout(negotiationTimer);
+      ws?.close();
+      clearMedia();
+    };
+  }, [camera.online, camera.stream_key, host, source]);
+
+  if (status === 'configuration') {
+    return (
+      <div className="stream-state">
+        <VideoOff size={22} />
+        <strong>STREAM NOT CONFIGURED</strong>
+        <span>Set branch Tailscale host and camera stream key</span>
+      </div>
+    );
+  }
+  if (status === 'disabled') {
+    return (
+      <div className="stream-state">
+        <VideoOff size={22} />
+        <strong>CAMERA MARKED OFFLINE</strong>
+        <span>Enable this camera in Devices to attempt a connection</span>
+      </div>
+    );
+  }
+  if (status !== 'live') {
+    return (
+      <div className="stream-state">
+        <span
+          className={`status-dot ${status === 'connecting' ? 'connecting-dot' : 'offline-dot'}`}
+        />
+        <strong>
+          {status === 'connecting' ? 'CONNECTING TO CAMERA' : 'CAMERA OFFLINE'}
+        </strong>
+        <span>
+          {status === 'connecting'
+            ? 'Waiting for direct secure stream'
+            : 'Reconnecting in 5 seconds'}
+        </span>
+      </div>
+    );
+  }
+  return (
+    <video
+      ref={videoRef}
+      autoPlay={playing}
+      muted={muted}
+      playsInline
+      className="camera-video"
+      onTimeUpdate={event => onTimeUpdateRef.current?.(event.currentTarget.currentTime)}
+    />
+  );
+}

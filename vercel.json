@@ -1,0 +1,10 @@
+{
+  "buildCommand": "pnpm --filter @workspace/life-point-vms run build",
+  "outputDirectory": "artifacts/life-point-vms/dist/public",
+  "rewrites": [
+    {
+      "source": "/(.*)",
+      "destination": "/index.html"
+    }
+  ]
+}

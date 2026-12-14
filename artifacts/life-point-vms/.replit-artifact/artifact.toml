@@ -1,0 +1,28 @@
+kind = "web"
+previewPath = "/"
+title = "Life Point Pharmacy VMS"
+description = "A dark-mode video monitoring command center for Life Point Pharmacy branches, with a 20-camera live grid, synchronized playback, PTZ controls, and Supabase-managed cameras."
+version = "1.0.0"
+id = "artifacts/life-point-vms"
+router = "path"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 21525
+
+[services.development]
+run = "pnpm --filter @workspace/life-point-vms run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/life-point-vms", "run", "build" ]
+serve = "static"
+publicDir = "artifacts/life-point-vms/dist/public"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "21525"
+BASE_PATH = "/"
