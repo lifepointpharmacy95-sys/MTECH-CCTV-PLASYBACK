@@ -17,6 +17,7 @@ export function LiveGrid({ cameras, branches, onSelect, selectedId, loading = fa
   const [full, setFull] = useState(false);
   const [fullscreenTile, setFullscreenTile] = useState<string | null>(null);
   const [fullscreenError, setFullscreenError] = useState('');
+  const [qualityOverrides, setQualityOverrides] = useState<Record<string, boolean>>({});
   const liveCenterRef = useRef<HTMLElement | null>(null);
   const [streamStates, setStreamStates] = useState<Record<string, string>>({});
   const visible = useMemo(() => cameras.filter(c => `${c.code} ${c.name} ${branches.find(b => b.id === c.branch_id)?.code}`.toLowerCase().includes(search.toLowerCase())), [cameras, branches, search]);
@@ -35,6 +36,10 @@ export function LiveGrid({ cameras, branches, onSelect, selectedId, loading = fa
       ? current
       : { ...current, [cameraId]: status });
   }, []);
+  const changeLayout = (value: string) => {
+    setQualityOverrides({});
+    setLayout(value);
+  };
   useEffect(() => {
     if (!tour || cameras.length < 2) return;
     const timer = setInterval(() => onSelect(cameras[(cameras.findIndex(c => c.id === selectedId) + 1) % cameras.length]), 8000);
@@ -44,11 +49,12 @@ export function LiveGrid({ cameras, branches, onSelect, selectedId, loading = fa
     const syncFullscreenState = () => {
       const activeElement = document.fullscreenElement;
       setFull(activeElement === liveCenterRef.current);
-      setFullscreenTile(
+      const nextFullscreenTile =
         activeElement instanceof HTMLElement && activeElement.id.startsWith('tile-')
           ? activeElement.id.slice('tile-'.length)
-          : null,
-      );
+          : null;
+      setFullscreenTile(nextFullscreenTile);
+      setQualityOverrides({});
     };
     document.addEventListener('fullscreenchange', syncFullscreenState);
     return () => document.removeEventListener('fullscreenchange', syncFullscreenState);
@@ -98,6 +104,11 @@ export function LiveGrid({ cameras, branches, onSelect, selectedId, loading = fa
           const streamState = streamStates[camera.id]
             ?? (!camera.online ? 'disabled' : camera.stream_key && branch?.tailscale_domain ? 'connecting' : 'configuration');
           const isLive = streaming && streamState === 'live';
+          const autoHd = layout === '1x1' || fullscreenTile === camera.id;
+          const useHd = qualityOverrides[camera.id] ?? autoHd;
+          const streamSource = camera.stream_key
+            ? useHd ? `${camera.stream_key}-HD` : camera.stream_key
+            : undefined;
           const tileLabel = !camera.online
             ? 'DISABLED'
             : isLive
@@ -109,30 +120,30 @@ export function LiveGrid({ cameras, branches, onSelect, selectedId, loading = fa
                   : 'CONFIG REQUIRED';
           return <article key={camera.id} id={`tile-${camera.id}`} className={`camera-tile ${camera.id === (fullscreenTile || selectedId) ? 'tile-selected' : ''}`} onClick={() => onSelect(camera)}>
             <header className="tile-top"><span className={`status-dot ${isLive ? 'online-dot' : streamState === 'connecting' ? 'connecting-dot' : 'offline-dot'}`}/><strong>{branch?.code} · {camera.name}</strong><span className="tile-channel">CH{String(index + 1).padStart(2,'0')}</span></header>
-            <div className="tile-video">{streaming ? <CameraStream camera={camera} host={branch?.tailscale_domain} muted={muted} onStatus={status => setStreamState(camera.id, status)}/> : <div className="stream-state"><Pause size={22}/><strong>STREAM PAUSED</strong><span>Start All to resume live video</span></div>}
+            <div className="tile-video">{streaming ? <CameraStream camera={camera} host={branch?.tailscale_domain} source={camera.online ? streamSource : undefined} fallbackSource={useHd ? camera.stream_key ?? undefined : undefined} muted={muted} onStatus={status => setStreamState(camera.id, status)}/> : <div className="stream-state"><Pause size={22}/><strong>STREAM PAUSED</strong><span>Start All to resume live video</span></div>}
               <div className="tile-hover-actions">
                 <button title="Select camera" onClick={e => { e.stopPropagation(); onSelect(camera); }}><CameraIcon size={15}/></button>
                 <button title={muted ? 'Unmute' : 'Mute'} onClick={e => { e.stopPropagation(); setMuted(!muted); }}>{muted ? <VolumeX size={15}/> : <Volume2 size={15}/>}</button>
                 <button title="Fullscreen camera" onClick={e => { e.stopPropagation(); void fullscreen(camera.id); }}><Maximize2 size={15}/></button>
-                <button title="Expand camera" onClick={e => { e.stopPropagation(); setLayout('1x1'); onSelect(camera); }}><Expand size={15}/></button>
+                <button title="Expand camera" onClick={e => { e.stopPropagation(); changeLayout('1x1'); onSelect(camera); }}><Expand size={15}/></button>
               </div>
             </div>
-            <footer className="tile-bottom"><span>{camera.code} · {camera.resolution}</span><span>{tileLabel}</span></footer>
+            <footer className="tile-bottom"><span>{camera.code}</span><button className={`quality-toggle ${useHd ? 'quality-hd' : ''}`} type="button" aria-label={`Switch ${camera.name} to ${useHd ? 'SD' : 'HD'} stream`} aria-pressed={useHd} onClick={event => { event.stopPropagation(); setQualityOverrides(current => ({ ...current, [camera.id]: !(current[camera.id] ?? autoHd) })); }}>{useHd ? 'HD' : 'SD'}</button><span>{tileLabel}</span></footer>
           </article>;
         })}
         {!loading && shown.length === 0 && <div className="grid-empty">{cameras.length ? 'No cameras match this filter.' : 'No cameras in inventory. Add cameras from Devices.'}</div>}
       </div>
       <footer className="live-toolbar">
-        <div className="layout-controls"><span className="toolbar-label">LAYOUT</span>{['1x1','2x2','3x3','4x4','4x5'].map(value => <button key={value} className={`control-button ${layout === value ? 'is-active' : ''}`} onClick={() => { if (tour) setTour(false); setLayout(value); }}>{value}</button>)}</div>
+        <div className="layout-controls"><span className="toolbar-label">LAYOUT</span>{['1x1','2x2','3x3','4x4','4x5'].map(value => <button key={value} className={`control-button ${layout === value ? 'is-active' : ''}`} onClick={() => { if (tour) setTour(false); changeLayout(value); }}>{value}</button>)}</div>
         <div className="toolbar-actions">
           <button className={`control-button ${tour ? 'is-active' : ''}`} onClick={() => {
             if (tour) {
               setTour(false);
-              setLayout(restoreLayout.current);
+              changeLayout(restoreLayout.current);
             } else {
               restoreLayout.current = layout;
               if (!selectedId && cameras[0]) onSelect(cameras[0]);
-              setLayout('1x1');
+              changeLayout('1x1');
               setTour(true);
             }
           }}><Radio size={14}/>{tour ? 'Stop Tour' : 'Auto-Sequence Tour'}</button>

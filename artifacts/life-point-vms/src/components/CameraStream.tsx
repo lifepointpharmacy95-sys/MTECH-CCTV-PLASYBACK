@@ -6,6 +6,7 @@ type Props = {
   camera: Camera;
   host?: string | null;
   source?: string;
+  fallbackSource?: string;
   onStatus?: (status: string) => void;
   muted?: boolean;
   playing?: boolean;
@@ -21,6 +22,7 @@ export default function CameraStream({
   camera,
   host,
   source,
+  fallbackSource,
   onStatus,
   muted = true,
   playing = true,
@@ -56,12 +58,14 @@ export default function CameraStream({
     let active = true;
     let reconnectTimer: ReturnType<typeof setTimeout> | undefined;
     let negotiationTimer: ReturnType<typeof setTimeout> | undefined;
+    let fallbackTimer: ReturnType<typeof setTimeout> | undefined;
     let pc: RTCPeerConnection | null = null;
     let ws: WebSocket | null = null;
     let mseUrl: string | null = null;
     let mseSource: MediaSource | null = null;
     let mseBuffer: SourceBuffer | null = null;
     let mseRequested = false;
+    let fallbackAttempted = false;
     const fragmentQueue: ArrayBuffer[] = [];
 
     const updateStatus = (value: string) => {
@@ -74,7 +78,9 @@ export default function CameraStream({
       ?.replace(/^https?:\/\//i, '')
       .replace(/\/+$/, '')
       .replace(/:1984$/, '');
-    const streamKey = source?.trim() || camera.stream_key?.trim();
+    const primaryStreamKey = source?.trim() || camera.stream_key?.trim();
+    const backupStreamKey = fallbackSource?.trim();
+    let activeStreamKey: string = primaryStreamKey ?? '';
 
     if (!camera.online && !source) {
       updateStatus('disabled');
@@ -83,7 +89,7 @@ export default function CameraStream({
       };
     }
 
-    if (!hostName || !streamKey) {
+    if (!hostName || !primaryStreamKey) {
       updateStatus('configuration');
       return () => {
         active = false;
@@ -105,6 +111,27 @@ export default function CameraStream({
       mseSource = null;
       mseBuffer = null;
       fragmentQueue.length = 0;
+    };
+
+    const switchToFallback = () => {
+      if (
+        !active ||
+        fallbackAttempted ||
+        !backupStreamKey ||
+        backupStreamKey === primaryStreamKey
+      ) {
+        return false;
+      }
+      fallbackAttempted = true;
+      if (fallbackTimer) clearTimeout(fallbackTimer);
+      if (negotiationTimer) clearTimeout(negotiationTimer);
+      clearMedia();
+      activeStreamKey = backupStreamKey;
+      const oldSocket = ws;
+      ws = null;
+      if (oldSocket) oldSocket.close();
+      reconnectTimer = setTimeout(() => void start(), 0);
+      return true;
     };
 
     const requestMse = () => {
@@ -137,13 +164,25 @@ export default function CameraStream({
     };
 
     const start = async () => {
+      if (!active) return;
       updateStatus('connecting');
       mseRequested = false;
+      let connected = false;
       try {
         const socketUrl = new URL(`wss://${hostName}:1984/api/ws`);
-        socketUrl.searchParams.set('src', streamKey);
+        socketUrl.searchParams.set('src', activeStreamKey);
         ws = new WebSocket(socketUrl);
         ws.binaryType = 'arraybuffer';
+        if (
+          activeStreamKey === primaryStreamKey &&
+          backupStreamKey &&
+          backupStreamKey !== primaryStreamKey &&
+          !fallbackAttempted
+        ) {
+          fallbackTimer = setTimeout(() => {
+            if (!connected) switchToFallback();
+          }, 4000);
+        }
 
         ws.onopen = async () => {
           if (!active || !ws || ws.readyState !== WebSocket.OPEN) return;
@@ -157,7 +196,11 @@ export default function CameraStream({
             pc.addTransceiver('audio', { direction: 'recvonly' });
             pc.ontrack = (event) => {
               mediaStreamRef.current = event.streams[0] ?? null;
-              if (mediaStreamRef.current) updateStatus('live');
+              if (mediaStreamRef.current) {
+                connected = true;
+                if (fallbackTimer) clearTimeout(fallbackTimer);
+                updateStatus('live');
+              }
             };
             const offer = await pc.createOffer();
             await pc.setLocalDescription(offer);
@@ -206,6 +249,8 @@ export default function CameraStream({
                   type: 'answer',
                   sdp: packet.value,
                 });
+                connected = true;
+                if (fallbackTimer) clearTimeout(fallbackTimer);
                 updateStatus('live');
               } catch {
                 requestMse();
@@ -241,6 +286,8 @@ export default function CameraStream({
                     mseBuffer = mseSource.addSourceBuffer(packet.value!);
                     mseBuffer.addEventListener('updateend', flushFragments);
                     void videoRef.current?.play().catch(() => undefined);
+                    connected = true;
+                    if (fallbackTimer) clearTimeout(fallbackTimer);
                     updateStatus('live');
                     flushFragments();
                   } catch {
@@ -262,18 +309,24 @@ export default function CameraStream({
         };
 
         ws.onerror = () => {
+          if (!connected && switchToFallback()) return;
           updateStatus('offline');
           ws?.close();
         };
+        const socket = ws;
         ws.onclose = () => {
+          if (ws !== socket) return;
           if (negotiationTimer) clearTimeout(negotiationTimer);
+          if (fallbackTimer) clearTimeout(fallbackTimer);
           clearMedia();
           if (active) {
+            if (!connected && switchToFallback()) return;
             updateStatus('offline');
             reconnectTimer = setTimeout(start, 5000);
           }
         };
       } catch {
+        if (switchToFallback()) return;
         updateStatus('offline');
         reconnectTimer = setTimeout(start, 5000);
       }
@@ -284,10 +337,11 @@ export default function CameraStream({
       active = false;
       if (reconnectTimer) clearTimeout(reconnectTimer);
       if (negotiationTimer) clearTimeout(negotiationTimer);
+      if (fallbackTimer) clearTimeout(fallbackTimer);
       ws?.close();
       clearMedia();
     };
-  }, [camera.online, camera.stream_key, host, source]);
+  }, [camera.online, camera.stream_key, fallbackSource, host, source]);
 
   if (status === 'configuration') {
     return (

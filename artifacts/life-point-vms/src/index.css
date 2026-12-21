@@ -709,3 +709,25 @@
     min-width:700px;
   }
 }
+
+.quality-toggle {
+  min-width:28px;
+  height:17px;
+  padding:0 4px;
+  border:1px solid #2A3244;
+  border-radius:2px;
+  background:#131824;
+  color:#8D90A0;
+  font:600 9px 'Source Code Pro',monospace;
+  cursor:pointer;
+}
+.quality-toggle.quality-hd {
+  border-color:#2563EB;
+  background:#172554;
+  color:#B4C5FF;
+}
+.quality-toggle:hover,.quality-toggle:focus-visible {
+  border-color:#B4C5FF;
+  color:#EEEFFF;
+  outline:none;
+}
