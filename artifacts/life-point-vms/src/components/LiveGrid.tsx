@@ -107,8 +107,9 @@ export function LiveGrid({ cameras, branches, onSelect, selectedId, loading = fa
           const autoHd = layout === '1x1' || fullscreenTile === camera.id;
           const useHd = qualityOverrides[camera.id] ?? autoHd;
           const tileMuted = !unmutedCameraIds.has(camera.id);
+          const activeHd = useHd && tileMuted;
           const streamSource = camera.stream_key
-            ? useHd ? `${camera.stream_key}-HD` : camera.stream_key
+            ? activeHd ? `${camera.stream_key}-HD` : camera.stream_key
             : undefined;
           const tileLabel = !camera.online
             ? 'DISABLED'
@@ -121,7 +122,7 @@ export function LiveGrid({ cameras, branches, onSelect, selectedId, loading = fa
                   : 'CONFIG REQUIRED';
           return <article key={camera.id} id={`tile-${camera.id}`} className={`camera-tile ${camera.id === (fullscreenTile || selectedId) ? 'tile-selected' : ''}`} onClick={() => onSelect(camera)}>
             <header className="tile-top"><span className={`status-dot ${isLive ? 'online-dot' : streamState === 'connecting' ? 'connecting-dot' : 'offline-dot'}`}/><strong>{branch?.code} · {camera.name}</strong><span className="tile-channel">CH{String(index + 1).padStart(2,'0')}</span></header>
-            <div className="tile-video">{streaming ? <CameraStream camera={camera} host={branch?.tailscale_domain} source={camera.online ? streamSource : undefined} fallbackSource={useHd ? camera.stream_key ?? undefined : undefined} muted={tileMuted} onStatus={status => setStreamState(camera.id, status)}/> : <div className="stream-state"><Pause size={22}/><strong>STREAM PAUSED</strong><span>Start All to resume live video</span></div>}
+            <div className="tile-video">{streaming ? <CameraStream camera={camera} host={branch?.tailscale_domain} source={camera.online ? streamSource : undefined} fallbackSource={activeHd ? camera.stream_key ?? undefined : undefined} muted={tileMuted} onStatus={status => setStreamState(camera.id, status)}/> : <div className="stream-state"><Pause size={22}/><strong>STREAM PAUSED</strong><span>Start All to resume live video</span></div>}
               <div className="tile-hover-actions">
                 <button title="Select camera" onClick={e => { e.stopPropagation(); onSelect(camera); }}><CameraIcon size={15}/></button>
                 <button title={tileMuted ? 'Unmute' : 'Mute'} aria-label={`${tileMuted ? 'Unmute' : 'Mute'} ${camera.name}`} aria-pressed={!tileMuted} onClick={e => { e.stopPropagation(); setUnmutedCameraIds(current => { const next = new Set(current); if (next.has(camera.id)) next.delete(camera.id); else next.add(camera.id); return next; }); }}>{tileMuted ? <VolumeX size={15}/> : <Volume2 size={15}/>}</button>
@@ -129,7 +130,7 @@ export function LiveGrid({ cameras, branches, onSelect, selectedId, loading = fa
                 <button title="Expand camera" onClick={e => { e.stopPropagation(); changeLayout('1x1'); onSelect(camera); }}><Expand size={15}/></button>
               </div>
             </div>
-            <footer className="tile-bottom"><span>{camera.code}</span><button className={`quality-toggle ${useHd ? 'quality-hd' : ''}`} type="button" aria-label={`Switch ${camera.name} to ${useHd ? 'SD' : 'HD'} stream`} aria-pressed={useHd} onClick={event => { event.stopPropagation(); setQualityOverrides(current => ({ ...current, [camera.id]: !(current[camera.id] ?? autoHd) })); }}>{useHd ? 'HD' : 'SD'}</button><span>{tileLabel}</span></footer>
+            <footer className="tile-bottom"><span>{camera.code}</span><button className={`quality-toggle ${activeHd ? 'quality-hd' : ''}`} type="button" title={tileMuted ? `Switch to ${activeHd ? 'SD' : 'HD'} stream` : 'Audio mode uses the SD sub-stream'} aria-label={tileMuted ? `Switch ${camera.name} to ${activeHd ? 'SD' : 'HD'} stream` : `${camera.name} is using the SD sub-stream for audio`} aria-pressed={activeHd} disabled={!tileMuted} onClick={event => { event.stopPropagation(); setQualityOverrides(current => ({ ...current, [camera.id]: !(current[camera.id] ?? autoHd) })); }}>{activeHd ? 'HD' : 'SD'}</button><span>{tileLabel}</span></footer>
           </article>;
         })}
         {!loading && shown.length === 0 && <div className="grid-empty">{cameras.length ? 'No cameras match this filter.' : 'No cameras in inventory. Add cameras from Devices.'}</div>}

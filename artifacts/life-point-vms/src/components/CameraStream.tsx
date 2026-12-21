@@ -158,8 +158,15 @@ export default function CameraStream({
       if (!next) return;
       try {
         mseBuffer.appendBuffer(next);
-      } catch {
-        fragmentQueue.unshift(next);
+      } catch (error) {
+        if (error instanceof DOMException && error.name === 'QuotaExceededError') {
+          fragmentQueue.unshift(next);
+          return;
+        }
+        if (!switchToFallback()) {
+          updateStatus('offline');
+          ws?.close();
+        }
       }
     };
 
@@ -283,29 +290,45 @@ export default function CameraStream({
               videoRef.current
             ) {
               if (negotiationTimer) clearTimeout(negotiationTimer);
-              mseSource = new MediaSource();
-              mseUrl = URL.createObjectURL(mseSource);
-              videoRef.current.src = mseUrl;
-              mseSource.addEventListener(
-                'sourceopen',
-                () => {
-                  try {
-                    if (!mseSource || !MediaSource.isTypeSupported(packet.value!)) {
-                      throw new Error('Unsupported MSE codec');
+              try {
+                mseSource = new MediaSource();
+                mseUrl = URL.createObjectURL(mseSource);
+                videoRef.current.src = mseUrl;
+                mseSource.addEventListener(
+                  'sourceopen',
+                  () => {
+                    try {
+                      if (!mseSource || !MediaSource.isTypeSupported(packet.value!)) {
+                        throw new Error('Unsupported MSE codec');
+                      }
+                      mseBuffer = mseSource.addSourceBuffer(packet.value!);
+                      mseBuffer.addEventListener('updateend', flushFragments);
+                      mseBuffer.addEventListener('error', () => {
+                        if (!switchToFallback()) {
+                          updateStatus('offline');
+                          ws?.close();
+                        }
+                      });
+                      void videoRef.current?.play().catch(() => undefined);
+                      connected = true;
+                      if (fallbackTimer) clearTimeout(fallbackTimer);
+                      updateStatus('live');
+                      flushFragments();
+                    } catch {
+                      if (!switchToFallback()) {
+                        updateStatus('offline');
+                        ws?.close();
+                      }
                     }
-                    mseBuffer = mseSource.addSourceBuffer(packet.value!);
-                    mseBuffer.addEventListener('updateend', flushFragments);
-                    void videoRef.current?.play().catch(() => undefined);
-                    connected = true;
-                    if (fallbackTimer) clearTimeout(fallbackTimer);
-                    updateStatus('live');
-                    flushFragments();
-                  } catch {
-                    updateStatus('offline');
-                  }
-                },
-                { once: true },
-              );
+                  },
+                  { once: true },
+                );
+              } catch {
+                if (!switchToFallback()) {
+                  updateStatus('offline');
+                  ws?.close();
+                }
+              }
             } else if (packet.type === 'error') {
               if (!mseRequested && !muted) requestMse();
               else {
