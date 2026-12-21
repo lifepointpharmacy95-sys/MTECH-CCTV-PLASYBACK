@@ -186,8 +186,13 @@ export default function CameraStream({
 
         ws.onopen = async () => {
           if (!active || !ws || ws.readyState !== WebSocket.OPEN) return;
-          if (!window.RTCPeerConnection) {
+          if (!muted) {
             requestMse();
+            return;
+          }
+          if (!window.RTCPeerConnection) {
+            updateStatus('offline');
+            ws.close();
             return;
           }
           try {
@@ -224,9 +229,13 @@ export default function CameraStream({
                 value: pc.localDescription?.sdp,
               }),
             );
-            negotiationTimer = setTimeout(requestMse, 7000);
+            negotiationTimer = setTimeout(() => {
+              updateStatus('offline');
+              ws?.close();
+            }, 7000);
           } catch {
-            requestMse();
+            updateStatus('offline');
+            ws?.close();
           }
         };
 
@@ -253,7 +262,8 @@ export default function CameraStream({
                 if (fallbackTimer) clearTimeout(fallbackTimer);
                 updateStatus('live');
               } catch {
-                requestMse();
+                updateStatus('offline');
+                ws?.close();
               }
             } else if (
               packet.type === 'webrtc/candidate' &&
@@ -297,7 +307,7 @@ export default function CameraStream({
                 { once: true },
               );
             } else if (packet.type === 'error') {
-              if (!mseRequested) requestMse();
+              if (!mseRequested && !muted) requestMse();
               else {
                 updateStatus('offline');
                 ws?.close();
@@ -341,51 +351,54 @@ export default function CameraStream({
       ws?.close();
       clearMedia();
     };
-  }, [camera.online, camera.stream_key, fallbackSource, host, source]);
+  }, [camera.online, camera.stream_key, fallbackSource, host, muted, source]);
 
-  if (status === 'configuration') {
-    return (
-      <div className="stream-state">
-        <VideoOff size={22} />
-        <strong>STREAM NOT CONFIGURED</strong>
-        <span>Set branch Tailscale host and camera stream key</span>
-      </div>
-    );
-  }
-  if (status === 'disabled') {
-    return (
-      <div className="stream-state">
-        <VideoOff size={22} />
-        <strong>CAMERA MARKED OFFLINE</strong>
-        <span>Enable this camera in Devices to attempt a connection</span>
-      </div>
-    );
-  }
-  if (status !== 'live') {
-    return (
-      <div className="stream-state">
-        <span
-          className={`status-dot ${status === 'connecting' ? 'connecting-dot' : 'offline-dot'}`}
-        />
-        <strong>
-          {status === 'connecting' ? 'CONNECTING TO CAMERA' : 'CAMERA OFFLINE'}
-        </strong>
-        <span>
-          {status === 'connecting'
-            ? 'Waiting for direct secure stream'
-            : 'Reconnecting in 5 seconds'}
-        </span>
-      </div>
-    );
-  }
+  const streamMessage =
+    status === 'configuration'
+      ? {
+          icon: <VideoOff size={22} />,
+          title: 'STREAM NOT CONFIGURED',
+          detail: 'Set branch Tailscale host and camera stream key',
+        }
+      : status === 'disabled'
+        ? {
+            icon: <VideoOff size={22} />,
+            title: 'CAMERA MARKED OFFLINE',
+            detail: 'Enable this camera in Devices to attempt a connection',
+          }
+        : status !== 'live'
+          ? {
+              icon: (
+                <span
+                  className={`status-dot ${status === 'connecting' ? 'connecting-dot' : 'offline-dot'}`}
+                />
+              ),
+              title: status === 'connecting' ? 'CONNECTING TO CAMERA' : 'CAMERA OFFLINE',
+              detail:
+                status === 'connecting'
+                  ? 'Waiting for direct secure stream'
+                  : 'Reconnecting in 5 seconds',
+            }
+          : null;
+
   return (
-    <video
-      ref={videoRef}
-      autoPlay={playing}
-      muted={muted}
-      playsInline
-      className="camera-video"
-      onTimeUpdate={event => onTimeUpdateRef.current?.(event.currentTarget.currentTime)}
-    />
+    <div style={{ position: 'absolute', inset: 0 }}>
+      <video
+        ref={videoRef}
+        autoPlay={playing}
+        muted={muted}
+        playsInline
+        className="camera-video"
+        style={{ visibility: status === 'live' ? 'visible' : 'hidden' }}
+        onTimeUpdate={event => onTimeUpdateRef.current?.(event.currentTarget.currentTime)}
+      />
+      {streamMessage && (
+        <div className="stream-state">
+          {streamMessage.icon}
+          <strong>{streamMessage.title}</strong>
+          <span>{streamMessage.detail}</span>
+        </div>
+      )}
+    </div>
   );
 }

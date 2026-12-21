@@ -13,7 +13,7 @@ export function LiveGrid({ cameras, branches, onSelect, selectedId, loading = fa
   const [tour, setTour] = useState(false);
   const restoreLayout = useRef(layout);
   const [streaming, setStreaming] = useState(true);
-  const [muted, setMuted] = useState(true);
+  const [unmutedCameraIds, setUnmutedCameraIds] = useState<Set<string>>(() => new Set());
   const [full, setFull] = useState(false);
   const [fullscreenTile, setFullscreenTile] = useState<string | null>(null);
   const [fullscreenError, setFullscreenError] = useState('');
@@ -106,6 +106,7 @@ export function LiveGrid({ cameras, branches, onSelect, selectedId, loading = fa
           const isLive = streaming && streamState === 'live';
           const autoHd = layout === '1x1' || fullscreenTile === camera.id;
           const useHd = qualityOverrides[camera.id] ?? autoHd;
+          const tileMuted = !unmutedCameraIds.has(camera.id);
           const streamSource = camera.stream_key
             ? useHd ? `${camera.stream_key}-HD` : camera.stream_key
             : undefined;
@@ -120,10 +121,10 @@ export function LiveGrid({ cameras, branches, onSelect, selectedId, loading = fa
                   : 'CONFIG REQUIRED';
           return <article key={camera.id} id={`tile-${camera.id}`} className={`camera-tile ${camera.id === (fullscreenTile || selectedId) ? 'tile-selected' : ''}`} onClick={() => onSelect(camera)}>
             <header className="tile-top"><span className={`status-dot ${isLive ? 'online-dot' : streamState === 'connecting' ? 'connecting-dot' : 'offline-dot'}`}/><strong>{branch?.code} · {camera.name}</strong><span className="tile-channel">CH{String(index + 1).padStart(2,'0')}</span></header>
-            <div className="tile-video">{streaming ? <CameraStream camera={camera} host={branch?.tailscale_domain} source={camera.online ? streamSource : undefined} fallbackSource={useHd ? camera.stream_key ?? undefined : undefined} muted={muted} onStatus={status => setStreamState(camera.id, status)}/> : <div className="stream-state"><Pause size={22}/><strong>STREAM PAUSED</strong><span>Start All to resume live video</span></div>}
+            <div className="tile-video">{streaming ? <CameraStream camera={camera} host={branch?.tailscale_domain} source={camera.online ? streamSource : undefined} fallbackSource={useHd ? camera.stream_key ?? undefined : undefined} muted={tileMuted} onStatus={status => setStreamState(camera.id, status)}/> : <div className="stream-state"><Pause size={22}/><strong>STREAM PAUSED</strong><span>Start All to resume live video</span></div>}
               <div className="tile-hover-actions">
                 <button title="Select camera" onClick={e => { e.stopPropagation(); onSelect(camera); }}><CameraIcon size={15}/></button>
-                <button title={muted ? 'Unmute' : 'Mute'} onClick={e => { e.stopPropagation(); setMuted(!muted); }}>{muted ? <VolumeX size={15}/> : <Volume2 size={15}/>}</button>
+                <button title={tileMuted ? 'Unmute' : 'Mute'} aria-label={`${tileMuted ? 'Unmute' : 'Mute'} ${camera.name}`} aria-pressed={!tileMuted} onClick={e => { e.stopPropagation(); setUnmutedCameraIds(current => { const next = new Set(current); if (next.has(camera.id)) next.delete(camera.id); else next.add(camera.id); return next; }); }}>{tileMuted ? <VolumeX size={15}/> : <Volume2 size={15}/>}</button>
                 <button title="Fullscreen camera" onClick={e => { e.stopPropagation(); void fullscreen(camera.id); }}><Maximize2 size={15}/></button>
                 <button title="Expand camera" onClick={e => { e.stopPropagation(); changeLayout('1x1'); onSelect(camera); }}><Expand size={15}/></button>
               </div>
