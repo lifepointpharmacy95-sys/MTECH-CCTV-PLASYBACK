@@ -8,12 +8,17 @@ type Props = {
   source?: string;
   fallbackSource?: string;
   onStatus?: (status: string) => void;
+  onSourceFallback?: () => void;
   muted?: boolean;
   playing?: boolean;
   playbackRate?: number;
   onTimeUpdate?: (seconds: number) => void;
 };
 type SignalPacket = { type?: string; value?: string };
+type VideoFrameCallbackApi = {
+  requestVideoFrameCallback?: (callback: () => void) => number;
+  cancelVideoFrameCallback?: (handle: number) => void;
+};
 
 const MSE_CODECS =
   'avc1.640029,avc1.64002A,avc1.640033,hvc1.1.6.L153.B0,mp4a.40.2,mp4a.40.5,flac,opus';
@@ -24,6 +29,7 @@ export default function CameraStream({
   source,
   fallbackSource,
   onStatus,
+  onSourceFallback,
   muted = true,
   playing = true,
   playbackRate = 1,
@@ -32,6 +38,7 @@ export default function CameraStream({
   const videoRef = useRef<HTMLVideoElement>(null);
   const mediaStreamRef = useRef<MediaStream | null>(null);
   const onStatusRef = useRef(onStatus);
+  const onSourceFallbackRef = useRef(onSourceFallback);
   const onTimeUpdateRef = useRef(onTimeUpdate);
   const [status, setStatus] = useState(
     !camera.online && !source
@@ -42,6 +49,7 @@ export default function CameraStream({
   );
 
   onStatusRef.current = onStatus;
+  onSourceFallbackRef.current = onSourceFallback;
   onTimeUpdateRef.current = onTimeUpdate;
 
   useEffect(() => {
@@ -59,15 +67,20 @@ export default function CameraStream({
     let reconnectTimer: ReturnType<typeof setTimeout> | undefined;
     let negotiationTimer: ReturnType<typeof setTimeout> | undefined;
     let fallbackTimer: ReturnType<typeof setTimeout> | undefined;
+    let mseDecodeTimer: ReturnType<typeof setTimeout> | undefined;
     let pc: RTCPeerConnection | null = null;
     let ws: WebSocket | null = null;
     let mseUrl: string | null = null;
     let mseSource: MediaSource | null = null;
     let mseBuffer: SourceBuffer | null = null;
     let mseVideoErrorHandler: (() => void) | null = null;
+    let mseVideoDecodedHandler: (() => void) | null = null;
+    let videoFrameCallbackId: number | undefined;
     let mseRequested = false;
     let usingWebRtcFallback = false;
     let fallbackAttempted = false;
+    let videoDecoded = false;
+    let connected = false;
     const fragmentQueue: ArrayBuffer[] = [];
 
     const updateStatus = (value: string) => {
@@ -106,6 +119,11 @@ export default function CameraStream({
           videoRef.current.removeEventListener('error', mseVideoErrorHandler);
           mseVideoErrorHandler = null;
         }
+        if (mseVideoDecodedHandler) {
+          videoRef.current.removeEventListener('loadeddata', mseVideoDecodedHandler);
+          videoRef.current.removeEventListener('playing', mseVideoDecodedHandler);
+          mseVideoDecodedHandler = null;
+        }
         videoRef.current.pause();
         videoRef.current.srcObject = null;
         videoRef.current.removeAttribute('src');
@@ -113,6 +131,13 @@ export default function CameraStream({
       }
       mediaStreamRef.current = null;
       if (mseUrl) URL.revokeObjectURL(mseUrl);
+      if (mseDecodeTimer) clearTimeout(mseDecodeTimer);
+      mseDecodeTimer = undefined;
+      if (videoFrameCallbackId !== undefined && videoRef.current) {
+        const frameApi = videoRef.current as unknown as VideoFrameCallbackApi;
+        frameApi.cancelVideoFrameCallback?.(videoFrameCallbackId);
+      }
+      videoFrameCallbackId = undefined;
       mseUrl = null;
       mseSource = null;
       mseBuffer = null;
@@ -129,8 +154,10 @@ export default function CameraStream({
         return false;
       }
       fallbackAttempted = true;
+      onSourceFallbackRef.current?.();
       if (fallbackTimer) clearTimeout(fallbackTimer);
       if (negotiationTimer) clearTimeout(negotiationTimer);
+      if (mseDecodeTimer) clearTimeout(mseDecodeTimer);
       clearMedia();
       activeStreamKey = backupStreamKey;
       const oldSocket = ws;
@@ -160,6 +187,26 @@ export default function CameraStream({
       ws?.close();
     };
 
+    const markVideoDecoded = () => {
+      const video = videoRef.current;
+      if (
+        !active ||
+        videoDecoded ||
+        !video ||
+        video.videoWidth <= 0 ||
+        video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA
+      ) {
+        return;
+      }
+      videoDecoded = true;
+      connected = true;
+      if (mseDecodeTimer) clearTimeout(mseDecodeTimer);
+      mseDecodeTimer = undefined;
+      if (negotiationTimer) clearTimeout(negotiationTimer);
+      if (fallbackTimer) clearTimeout(fallbackTimer);
+      updateStatus('live');
+    };
+
     const requestMse = () => {
       if (mseRequested || !ws || ws.readyState !== WebSocket.OPEN) return;
       mseRequested = true;
@@ -168,6 +215,8 @@ export default function CameraStream({
       pc = null;
       try {
         ws.send(JSON.stringify({ type: 'mse', value: MSE_CODECS }));
+        videoDecoded = false;
+        mseDecodeTimer = setTimeout(handleMseFailure, 3000);
         negotiationTimer = setTimeout(() => {
           handleMseFailure();
         }, 7000);
@@ -195,7 +244,8 @@ export default function CameraStream({
       if (!active) return;
       updateStatus('connecting');
       mseRequested = false;
-      let connected = false;
+      connected = false;
+      videoDecoded = false;
       try {
         const socketUrl = new URL(`wss://${hostName}:1984/api/ws`);
         socketUrl.searchParams.set('src', activeStreamKey);
@@ -315,9 +365,30 @@ export default function CameraStream({
                 mseUrl = URL.createObjectURL(mseSource);
                 videoRef.current.src = mseUrl;
                 mseVideoErrorHandler = handleMseFailure;
+                mseVideoDecodedHandler = markVideoDecoded;
                 videoRef.current.addEventListener('error', handleMseFailure, {
                   once: true,
                 });
+                videoRef.current.addEventListener('loadeddata', markVideoDecoded);
+                videoRef.current.addEventListener('playing', markVideoDecoded);
+                const initialVideoFrameApi =
+                  videoRef.current as unknown as VideoFrameCallbackApi;
+                if (initialVideoFrameApi.requestVideoFrameCallback) {
+                  const watchForDecodedFrame = () => {
+                    const video = videoRef.current;
+                    if (!active || videoDecoded || !video) {
+                      return;
+                    }
+                    const frameApi = video as unknown as VideoFrameCallbackApi;
+                    if (!frameApi.requestVideoFrameCallback) return;
+                    videoFrameCallbackId = frameApi.requestVideoFrameCallback(() => {
+                      videoFrameCallbackId = undefined;
+                      markVideoDecoded();
+                      watchForDecodedFrame();
+                    });
+                  };
+                  watchForDecodedFrame();
+                }
                 mseSource.addEventListener(
                   'sourceopen',
                   () => {
@@ -327,14 +398,15 @@ export default function CameraStream({
                       }
                       mseBuffer = mseSource.addSourceBuffer(packet.value!);
                       mseBuffer.addEventListener('updateend', () => {
-                        connected = true;
-                        if (negotiationTimer) clearTimeout(negotiationTimer);
-                        if (fallbackTimer) clearTimeout(fallbackTimer);
-                        updateStatus('live');
                         flushFragments();
                       });
-                      mseBuffer.addEventListener('error', handleMseFailure);
-                      mseSource.addEventListener('error', handleMseFailure, {
+                      const currentSource = mseSource;
+                      mseBuffer.addEventListener('error', () => {
+                        if (mseSource === currentSource) handleMseFailure();
+                      });
+                      mseSource.addEventListener('error', () => {
+                        if (mseSource === currentSource) handleMseFailure();
+                      }, {
                         once: true,
                       });
                       void videoRef.current?.play().catch(() => undefined);
@@ -362,6 +434,9 @@ export default function CameraStream({
         };
 
         ws.onerror = () => {
+          if (mseRequested && !videoDecoded) {
+            if (switchToFallback() || switchToWebRtcFallback()) return;
+          }
           if (!connected && switchToFallback()) return;
           updateStatus('offline');
           ws?.close();
@@ -373,7 +448,9 @@ export default function CameraStream({
           if (fallbackTimer) clearTimeout(fallbackTimer);
           clearMedia();
           if (active) {
-            if (mseRequested && !connected && switchToWebRtcFallback()) return;
+            if (mseRequested && !videoDecoded) {
+              if (switchToFallback() || switchToWebRtcFallback()) return;
+            }
             if (!connected && switchToFallback()) return;
             updateStatus('offline');
             reconnectTimer = setTimeout(start, 5000);
@@ -392,6 +469,7 @@ export default function CameraStream({
       if (reconnectTimer) clearTimeout(reconnectTimer);
       if (negotiationTimer) clearTimeout(negotiationTimer);
       if (fallbackTimer) clearTimeout(fallbackTimer);
+      if (mseDecodeTimer) clearTimeout(mseDecodeTimer);
       ws?.close();
       clearMedia();
     };
