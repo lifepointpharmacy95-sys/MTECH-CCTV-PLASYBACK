@@ -4,7 +4,7 @@ import { ErrorBoundary } from '@/components/error-boundary';
 import { Toaster } from '@/components/ui/toaster';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import NotFound from '@/pages/not-found';
-import { ShieldCheck, Clock3, UserRound, AlertCircle, KeyRound, LockKeyhole } from 'lucide-react';
+import { ShieldCheck, Clock3, UserRound, AlertCircle, KeyRound, LockKeyhole, LogOut } from 'lucide-react';
 import { SidebarNav, type Page } from '@/components/SidebarNav';
 import { LiveGrid } from '@/components/LiveGrid';
 import { PlaybackView } from '@/components/PlaybackView';
@@ -27,6 +27,8 @@ function Home() {
   const [selectedId, setSelectedId] = useState<string>();
   const [loginError, setLoginError] = useState('');
   const [loginBusy, setLoginBusy] = useState(false);
+  const [signOutError, setSignOutError] = useState('');
+  const [signOutBusy, setSignOutBusy] = useState(false);
   const selectCamera = useCallback((camera: { id: string } | undefined) => {
     setSelectedId(camera?.id);
   }, []);
@@ -43,6 +45,17 @@ function Home() {
     const result = await api.signIn(String(data.get('email')), String(data.get('password')));
     if (result.error) setLoginError(result.error);
     setLoginBusy(false);
+  };
+  const handleSignOut = async () => {
+    setSignOutError('');
+    setSignOutBusy(true);
+    try {
+      await api.signOut();
+    } catch (error) {
+      setSignOutError(error instanceof Error ? error.message : 'Unable to sign out.');
+    } finally {
+      setSignOutBusy(false);
+    }
   };
   if (import.meta.env.PROD && !supabaseConfigured) {
     return <div className="vms-shell dark"><div className="auth-gate"><div className="auth-card">
@@ -62,7 +75,7 @@ function Home() {
       <label>Password<input type="password" name="password" autoComplete="current-password" required/></label>
       {loginError&&<div className="form-error"><AlertCircle size={14}/>{loginError}</div>}
       <button className="primary-button" disabled={loginBusy}>{loginBusy?'Signing in…':<><KeyRound size={14}/>Sign in securely</>}</button>
-      <small><LockKeyhole size={13}/>Accounts are provisioned by an administrator. Public sign-up is disabled.</small>
+      <small><LockKeyhole size={13}/>An administrator adds operators in Supabase Auth → Users. Public sign-up is disabled.</small>
     </form></div></div>;
   }
   const selected = api.cameras.find(c => c.id === selectedId);
@@ -72,8 +85,9 @@ function Home() {
       <div className="brand-cluster"><div className="brand-seal"><ShieldCheck size={17}/></div><div className="brand-copy"><strong>Life Point Pharmacy</strong><small>Mirror Tech I.T Solution · VMS Pro</small></div><span className="header-separator"/>
         <div className="online-chip"><i className="status-dot online-dot"/>{api.cameras.filter(c=>c.online).length} / {api.cameras.length} ENABLED</div>{api.demo&&<span className="demo-mini">DEMO</span>}
       </div>
-      <div className="header-right"><div className="clock-chip"><Clock3 size={14}/><time>{clock}</time></div><div className="operator-chip"><UserRound size={16}/><span>{api.user?.email||'SOC Operator'}</span></div></div>
+      <div className="header-right"><div className="clock-chip"><Clock3 size={14}/><time>{clock}</time></div><div className="operator-chip"><UserRound size={16}/><span>{api.user?.email||'SOC Operator'}</span></div>{api.user&&<button className="control-button header-signout" type="button" onClick={()=>void handleSignOut()} disabled={signOutBusy} aria-label="Sign out of the operator console"><LogOut size={13}/>{signOutBusy?'Signing out…':'Sign out'}</button>}</div>
     </header>
+    {signOutError&&<div className="shell-error" role="alert"><AlertCircle size={15}/>{signOutError}<button type="button" onClick={()=>setSignOutError('')}>Dismiss</button></div>}
     <div className="app-body"><SidebarNav page={page} onChange={setPage} eventCount={eventCount}/>
       <section className="page-content">
         {api.error&&page!=='devices'&&<div className="shell-error"><AlertCircle size={15}/>{api.error}<button onClick={()=>void api.refresh()}>Retry</button></div>}

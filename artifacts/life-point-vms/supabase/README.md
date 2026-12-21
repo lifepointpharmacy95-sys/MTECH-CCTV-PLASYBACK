@@ -4,7 +4,9 @@
 2. Run `schema.sql` in that project's SQL editor. It creates the `branches`
    and `cameras` tables, seeds the seven branches and twenty reference cameras,
    and grants access only to signed-in users through row-level security. For an
-   existing installation, run `migrations/20261213_recording_configuration.sql`.
+   existing installation, run `migrations/20261213_recording_configuration.sql`
+   and `migrations/20261214_authenticated_table_grants.sql` in order. The latter
+   grants the SQL privileges PostgREST needs while preserving the RLS policies.
 3. Enable email/password authentication, disable public sign-ups, and
    administrator-provision accounts only for operators who should manage the
    camera directory. With Supabase configured, the entire VMS UI requires a

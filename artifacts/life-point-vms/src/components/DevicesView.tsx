@@ -5,7 +5,7 @@ import type { Branch, Camera as CameraType } from '@/lib/roster';
 
 type DataApi = {
   branches: Branch[]; cameras: CameraType[]; demo: boolean; user: {email?:string}|null; loading: boolean; error: string;
-  refresh: ()=>Promise<void>; signIn: (email:string,password:string)=>Promise<{error?:string}>; signOut: ()=>Promise<void>;
+  refresh: ()=>Promise<void>; signIn: (email:string,password:string)=>Promise<{error?:string}>;
   saveBranch: (row: Partial<Branch>&Pick<Branch,'code'|'name'>)=>Promise<void>;
   saveCamera: (row: Partial<CameraType>&Pick<CameraType,'branch_id'|'code'|'name'|'zone'>)=>Promise<void>;
 };
@@ -31,7 +31,7 @@ export function DevicesView({ api }: { api: DataApi }) {
   };
   const signIn = async(e:FormEvent<HTMLFormElement>)=>{e.preventDefault();setFormError('');const f=new FormData(e.currentTarget);const result=await api.signIn(String(f.get('email')),String(f.get('password')));if(result.error)setFormError(result.error);else setLogin(false);};
   return <main className="content-view">
-    <div className="view-heading"><div><span className="eyebrow">CONFIGURATION / INVENTORY</span><h1>Device Management</h1><p>Maintain branch connections and camera stream configuration.</p></div><div className="view-actions">{api.user&&<span className="signed-user">{api.user.email}<button onClick={()=>void api.signOut()}>Sign out</button></span>}<button className="control-button" onClick={()=>void api.refresh()}><RefreshCw size={14}/>Refresh</button></div></div>
+    <div className="view-heading"><div><span className="eyebrow">CONFIGURATION / INVENTORY</span><h1>Device Management</h1><p>Maintain branch connections and camera stream configuration.</p></div><div className="view-actions"><button className="control-button" onClick={()=>void api.refresh()}><RefreshCw size={14}/>Refresh</button></div></div>
     <div className={`mode-banner ${api.demo?'demo-banner':'connected-banner'}`}>{api.demo?<><span>DEMO MODE</span> Changes are held in this preview only and are not sent to Supabase.</>:<><span>SUPABASE CONNECTED</span> Changes require an authenticated Supabase session; policies remain enforced by your project.</>}</div>
     {api.error&&<div className="error-banner"><AlertCircle size={16}/>{api.error}<button onClick={()=>void api.refresh()}>Retry</button></div>}
     <div className="device-toolbar"><div className="tab-switch"><button className={tab==='cameras'?'chosen':''} onClick={()=>setTab('cameras')}><Camera size={14}/>Cameras <b>{api.cameras.length}</b></button><button className={tab==='branches'?'chosen':''} onClick={()=>setTab('branches')}>Branches <b>{api.branches.length}</b></button></div><button className="primary-button" onClick={()=>{if(requireAuth()){setFormError('');setEditor({kind:tab==='branches'?'branch':'camera'});}}}><Plus size={15}/>Add {tab==='branches'?'branch':'camera'}</button></div>

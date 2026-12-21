@@ -67,7 +67,11 @@ export function useVmsData() {
     }
     return { error: authError?.message };
   };
-  const signOut = async () => { await supabase?.auth.signOut(); };
+  const signOut = async () => {
+    if (!supabase) return;
+    const { error: signOutError } = await supabase.auth.signOut();
+    if (signOutError) throw signOutError;
+  };
   const saveBranch = async (row: Partial<Branch> & Pick<Branch,'code'|'name'>) => {
     if (demo) { setBranches(current => row.id ? current.map(x => x.id === row.id ? { ...x, ...row } : x) : [...current, { ...row, id: `demo-${Date.now()}`, tailscale_domain: row.tailscale_domain ?? null, archive_url: row.archive_url ?? null }]); return; }
     if (!user || !supabase) throw new Error('Sign in to manage devices.');

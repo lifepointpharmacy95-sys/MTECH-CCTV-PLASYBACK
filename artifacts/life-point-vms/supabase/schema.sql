@@ -54,6 +54,10 @@ drop policy if exists "Signed-in staff can update cameras" on public.cameras;
 create policy "Signed-in staff can update cameras"
   on public.cameras for update to authenticated using (true) with check (true);
 
+-- PostgREST also requires SQL privileges; RLS policies remain the row-level gate.
+grant usage on schema public to authenticated;
+grant select, insert, update on table public.branches, public.cameras to authenticated;
+
 insert into public.branches (code, name)
 values
   ('LP-01', 'Main HQ Branch'),

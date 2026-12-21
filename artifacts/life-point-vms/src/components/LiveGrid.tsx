@@ -16,6 +16,8 @@ export function LiveGrid({ cameras, branches, onSelect, selectedId, loading = fa
   const [muted, setMuted] = useState(true);
   const [full, setFull] = useState(false);
   const [fullscreenTile, setFullscreenTile] = useState<string | null>(null);
+  const [fullscreenError, setFullscreenError] = useState('');
+  const liveCenterRef = useRef<HTMLElement | null>(null);
   const [streamStates, setStreamStates] = useState<Record<string, string>>({});
   const visible = useMemo(() => cameras.filter(c => `${c.code} ${c.name} ${branches.find(b => b.id === c.branch_id)?.code}`.toLowerCase().includes(search.toLowerCase())), [cameras, branches, search]);
   const gridColumns = Number(layout[0]);
@@ -38,11 +40,36 @@ export function LiveGrid({ cameras, branches, onSelect, selectedId, loading = fa
     const timer = setInterval(() => onSelect(cameras[(cameras.findIndex(c => c.id === selectedId) + 1) % cameras.length]), 8000);
     return () => clearInterval(timer);
   }, [tour, cameras, onSelect, selectedId]);
+  useEffect(() => {
+    const syncFullscreenState = () => {
+      const activeElement = document.fullscreenElement;
+      setFull(activeElement === liveCenterRef.current);
+      setFullscreenTile(
+        activeElement instanceof HTMLElement && activeElement.id.startsWith('tile-')
+          ? activeElement.id.slice('tile-'.length)
+          : null,
+      );
+    };
+    document.addEventListener('fullscreenchange', syncFullscreenState);
+    return () => document.removeEventListener('fullscreenchange', syncFullscreenState);
+  }, []);
   const fullscreen = async (id?: string) => {
-    setFullscreenTile(id ?? null);
-    if (id) await document.getElementById(`tile-${id}`)?.requestFullscreen?.();
-    else if (document.fullscreenElement) { await document.exitFullscreen(); setFull(false); }
-    else { await document.documentElement.requestFullscreen?.(); setFull(true); }
+    const target = id ? document.getElementById(`tile-${id}`) : liveCenterRef.current;
+    if (!target || typeof target.requestFullscreen !== 'function') {
+      setFullscreenError('Fullscreen is not supported in this browser.');
+      return;
+    }
+    setFullscreenError('');
+    try {
+      if (document.fullscreenElement === target) {
+        await document.exitFullscreen();
+        return;
+      }
+      if (document.fullscreenElement) await document.exitFullscreen();
+      await target.requestFullscreen();
+    } catch (error) {
+      setFullscreenError(error instanceof Error ? error.message : 'Unable to enter fullscreen.');
+    }
   };
   return <div className="workspace">
     {treeOpen ? <aside className="tree-panel">
@@ -62,7 +89,8 @@ export function LiveGrid({ cameras, branches, onSelect, selectedId, loading = fa
       </div>
     </aside> : <button className="tree-reopen" aria-label="Expand Branch Tree" onClick={() => setTreeOpen(true)}>›</button>}
 
-    <main className="live-center">
+    <main className="live-center" ref={liveCenterRef}>
+      {fullscreenError&&<div className="notice-line" role="status">{fullscreenError}<button type="button" onClick={()=>setFullscreenError('')}>Dismiss</button></div>}
       <div className="grid-well" style={{ gridTemplateColumns: `repeat(${gridColumns}, minmax(0,1fr))`, gridTemplateRows: `repeat(${gridRows}, minmax(130px,1fr))` }}>
         {loading && !cameras.length && Array.from({length: visibleSlots},(_,i)=><div className="camera-skeleton" key={i}><span/><div/><small>LOADING INVENTORY</small></div>)}
         {shown.map((camera, index) => {
@@ -108,7 +136,7 @@ export function LiveGrid({ cameras, branches, onSelect, selectedId, loading = fa
               setTour(true);
             }
           }}><Radio size={14}/>{tour ? 'Stop Tour' : 'Auto-Sequence Tour'}</button>
-          <button className="control-button" onClick={() => { void fullscreen(); }}><Maximize2 size={14}/>{full ? 'Exit Fullscreen' : 'TV Fullscreen'}</button>
+          <button className={`control-button ${full ? 'is-active' : ''}`} type="button" aria-pressed={full} onClick={() => { void fullscreen(); }}><Maximize2 size={14}/>{full ? 'Exit Fullscreen' : 'TV Fullscreen'}</button>
           <button className={`control-button ${streaming ? 'danger-outline' : 'is-active'}`} onClick={() => setStreaming(!streaming)}>{streaming ? <Pause size={14}/> : <Play size={14}/>} {streaming ? 'Stop All' : 'Start All'}</button>
         </div>
          <div className="toolbar-status"><span className={`status-dot ${liveCount ? 'online-dot' : 'offline-dot'}`}/>{liveCount} / {cameras.length} LIVE</div>
