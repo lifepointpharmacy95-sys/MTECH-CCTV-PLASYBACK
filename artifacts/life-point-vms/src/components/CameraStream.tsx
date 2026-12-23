@@ -9,9 +9,11 @@ type Props = {
   fallbackSource?: string;
   onStatus?: (status: string) => void;
   onSourceFallback?: () => void;
+  onResolutionChange?: (resolution: { width: number; height: number } | null) => void;
   muted?: boolean;
   playing?: boolean;
   playbackRate?: number;
+  startDelayMs?: number;
   onTimeUpdate?: (seconds: number) => void;
 };
 type SignalPacket = { type?: string; value?: string };
@@ -30,16 +32,20 @@ export default function CameraStream({
   fallbackSource,
   onStatus,
   onSourceFallback,
+  onResolutionChange,
   muted = true,
   playing = true,
   playbackRate = 1,
+  startDelayMs = 0,
   onTimeUpdate,
 }: Props) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const mediaStreamRef = useRef<MediaStream | null>(null);
   const onStatusRef = useRef(onStatus);
   const onSourceFallbackRef = useRef(onSourceFallback);
+  const onResolutionChangeRef = useRef(onResolutionChange);
   const onTimeUpdateRef = useRef(onTimeUpdate);
+  const initialStartDelayRef = useRef(startDelayMs);
   const [status, setStatus] = useState(
     !camera.online && !source
       ? 'disabled'
@@ -50,6 +56,7 @@ export default function CameraStream({
 
   onStatusRef.current = onStatus;
   onSourceFallbackRef.current = onSourceFallback;
+  onResolutionChangeRef.current = onResolutionChange;
   onTimeUpdateRef.current = onTimeUpdate;
 
   useEffect(() => {
@@ -65,6 +72,7 @@ export default function CameraStream({
   useEffect(() => {
     let active = true;
     let reconnectTimer: ReturnType<typeof setTimeout> | undefined;
+    let initialStartTimer: ReturnType<typeof setTimeout> | undefined;
     let negotiationTimer: ReturnType<typeof setTimeout> | undefined;
     let fallbackTimer: ReturnType<typeof setTimeout> | undefined;
     let mseDecodeTimer: ReturnType<typeof setTimeout> | undefined;
@@ -81,12 +89,41 @@ export default function CameraStream({
     let fallbackAttempted = false;
     let videoDecoded = false;
     let connected = false;
+    let reconnectAttempts = 0;
     const fragmentQueue: ArrayBuffer[] = [];
+    const maxQueuedFragments = 6;
+    const maxBufferedSeconds = 4;
 
     const updateStatus = (value: string) => {
       if (!active) return;
       setStatus(value);
       onStatusRef.current?.(value);
+    };
+
+    const reportVideoResolution = () => {
+      const video = videoRef.current;
+      if (!active || !video || video.videoWidth <= 0 || video.videoHeight <= 0) return;
+      reconnectAttempts = 0;
+      onResolutionChangeRef.current?.({ width: video.videoWidth, height: video.videoHeight });
+    };
+
+    const scheduleReconnect = () => {
+      if (!active || reconnectTimer) return;
+      const baseDelay = Math.min(30_000, 1_000 * 2 ** Math.min(reconnectAttempts, 5));
+      reconnectAttempts += 1;
+      const delay = Math.round(baseDelay * (0.5 + Math.random() * 0.5));
+      reconnectTimer = setTimeout(() => {
+        reconnectTimer = undefined;
+        void start();
+      }, delay);
+    };
+
+    const restartSoon = () => {
+      if (reconnectTimer) clearTimeout(reconnectTimer);
+      reconnectTimer = setTimeout(() => {
+        reconnectTimer = undefined;
+        void start();
+      }, 0);
     };
 
     const hostName = host
@@ -163,7 +200,7 @@ export default function CameraStream({
       const oldSocket = ws;
       ws = null;
       if (oldSocket) oldSocket.close();
-      reconnectTimer = setTimeout(() => void start(), 0);
+      restartSoon();
       return true;
     };
 
@@ -176,7 +213,7 @@ export default function CameraStream({
       const oldSocket = ws;
       ws = null;
       if (oldSocket) oldSocket.close();
-      reconnectTimer = setTimeout(() => void start(), 0);
+      restartSoon();
       return true;
     };
 
@@ -200,11 +237,38 @@ export default function CameraStream({
       }
       videoDecoded = true;
       connected = true;
+      reconnectAttempts = 0;
+      reportVideoResolution();
       if (mseDecodeTimer) clearTimeout(mseDecodeTimer);
       mseDecodeTimer = undefined;
       if (negotiationTimer) clearTimeout(negotiationTimer);
       if (fallbackTimer) clearTimeout(fallbackTimer);
       updateStatus('live');
+    };
+
+    const maintainMseBuffer = () => {
+      const video = videoRef.current;
+      if (!video || !mseBuffer || mseBuffer.updating || mseBuffer.buffered.length === 0) return false;
+      const lastRange = mseBuffer.buffered.length - 1;
+      const liveEdge = mseBuffer.buffered.end(lastRange);
+      if (liveEdge - video.currentTime > 1.25) {
+        try {
+          video.currentTime = Math.max(mseBuffer.buffered.start(lastRange), liveEdge - 0.35);
+        } catch {
+          // The browser may reject a seek while the current range is changing.
+        }
+      }
+      const trimBefore = video.currentTime - maxBufferedSeconds;
+      const bufferedStart = mseBuffer.buffered.start(0);
+      if (trimBefore > bufferedStart) {
+        try {
+          mseBuffer.remove(bufferedStart, trimBefore);
+          return true;
+        } catch {
+          // Keep the current buffer if the browser cannot prune it yet.
+        }
+      }
+      return false;
     };
 
     const requestMse = () => {
@@ -227,6 +291,7 @@ export default function CameraStream({
 
     const flushFragments = () => {
       if (!mseBuffer || mseBuffer.updating || !fragmentQueue.length) return;
+      if (maintainMseBuffer()) return;
       const next = fragmentQueue.shift();
       if (!next) return;
       try {
@@ -242,6 +307,7 @@ export default function CameraStream({
 
     const start = async () => {
       if (!active) return;
+      onResolutionChangeRef.current?.(null);
       updateStatus('connecting');
       mseRequested = false;
       connected = false;
@@ -283,6 +349,7 @@ export default function CameraStream({
                 connected = true;
                 if (fallbackTimer) clearTimeout(fallbackTimer);
                 updateStatus('live');
+                reportVideoResolution();
               }
             };
             const offer = await pc.createOffer();
@@ -321,8 +388,20 @@ export default function CameraStream({
           if (!active) return;
           if (typeof event.data !== 'string') {
             if (event.data instanceof ArrayBuffer && mseBuffer) {
+              if (fragmentQueue.length >= maxQueuedFragments) {
+                fragmentQueue.splice(0, fragmentQueue.length - (maxQueuedFragments - 1));
+              }
               fragmentQueue.push(event.data);
               flushFragments();
+            } else if (event.data instanceof ArrayBuffer) {
+              if (fragmentQueue.length >= maxQueuedFragments) {
+                const initialFragment = fragmentQueue[0];
+                const recentFragments = fragmentQueue.slice(-(maxQueuedFragments - 2));
+                fragmentQueue.length = 0;
+                if (initialFragment) fragmentQueue.push(initialFragment);
+                fragmentQueue.push(...recentFragments);
+              }
+              fragmentQueue.push(event.data);
             }
             return;
           }
@@ -398,7 +477,7 @@ export default function CameraStream({
                       }
                       mseBuffer = mseSource.addSourceBuffer(packet.value!);
                       mseBuffer.addEventListener('updateend', () => {
-                        flushFragments();
+                        if (!maintainMseBuffer()) flushFragments();
                       });
                       const currentSource = mseSource;
                       mseBuffer.addEventListener('error', () => {
@@ -453,27 +532,39 @@ export default function CameraStream({
             }
             if (!connected && switchToFallback()) return;
             updateStatus('offline');
-            reconnectTimer = setTimeout(start, 5000);
+            scheduleReconnect();
           }
         };
       } catch {
         if (switchToFallback()) return;
         updateStatus('offline');
-        reconnectTimer = setTimeout(start, 5000);
+        scheduleReconnect();
       }
     };
 
-    void start();
+    const video = videoRef.current;
+    video?.addEventListener('loadedmetadata', reportVideoResolution);
+    video?.addEventListener('playing', reportVideoResolution);
+    video?.addEventListener('resize', reportVideoResolution);
+    initialStartTimer = setTimeout(() => {
+      initialStartTimer = undefined;
+      void start();
+    }, Math.max(0, initialStartDelayRef.current));
     return () => {
       active = false;
       if (reconnectTimer) clearTimeout(reconnectTimer);
+      if (initialStartTimer) clearTimeout(initialStartTimer);
       if (negotiationTimer) clearTimeout(negotiationTimer);
       if (fallbackTimer) clearTimeout(fallbackTimer);
       if (mseDecodeTimer) clearTimeout(mseDecodeTimer);
       ws?.close();
       clearMedia();
+      video?.removeEventListener('loadedmetadata', reportVideoResolution);
+      video?.removeEventListener('playing', reportVideoResolution);
+      video?.removeEventListener('resize', reportVideoResolution);
+      onResolutionChangeRef.current?.(null);
     };
-  }, [camera.online, camera.stream_key, fallbackSource, host, muted, source]);
+  }, [camera.id, camera.online, camera.stream_key, fallbackSource, host, muted, source]);
 
   const streamMessage =
     status === 'configuration'
@@ -499,7 +590,7 @@ export default function CameraStream({
               detail:
                 status === 'connecting'
                   ? 'Waiting for direct secure stream'
-                  : 'Reconnecting in 5 seconds',
+                  : 'Retrying automatically with backoff',
             }
           : null;
 

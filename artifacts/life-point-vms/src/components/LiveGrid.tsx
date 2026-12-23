@@ -8,6 +8,15 @@ import { PtzPanel } from '@/components/PtzPanel';
 type Props = { cameras: Camera[]; branches: Branch[]; onSelect: (camera: Camera) => void; selectedId?: string; loading?: boolean; operatorKey: string };
 type TileSize = { columns: number; rows: number };
 type GridMetrics = { columns: number; rows: number; columnStep: number; rowStep: number };
+type VideoResolution = { width: number; height: number };
+const getResolutionLabel = (resolution?: VideoResolution) => {
+  if (!resolution) return null;
+  if (resolution.width >= 3840 || resolution.height >= 2160) return '4K';
+  if (resolution.width >= 2000 || (resolution.width >= 1600 && resolution.height >= 1200)) return '2K';
+  if (resolution.width >= 1920 || resolution.height >= 1080) return '1080p';
+  if (resolution.width >= 1280 || resolution.height >= 720) return '720p';
+  return 'SD';
+};
 const hoverPanelsMedia = '(hover: hover) and (pointer: fine) and (min-width: 761px)';
 const supportsHoverPanels = () =>
   typeof window !== 'undefined' && window.matchMedia(hoverPanelsMedia).matches;
@@ -102,6 +111,12 @@ export function LiveGrid({ cameras, branches, onSelect, selectedId, loading = fa
   const liveCenterRef = useRef<HTMLElement | null>(null);
   const gridWellRef = useRef<HTMLDivElement | null>(null);
   const [streamStates, setStreamStates] = useState<Record<string, string>>({});
+  const [visibleTileIds, setVisibleTileIds] = useState<Set<string>>(() => new Set());
+  const [pageVisible, setPageVisible] = useState(() =>
+    typeof document === 'undefined' || document.visibilityState === 'visible',
+  );
+  const [videoResolutions, setVideoResolutions] = useState<Record<string, VideoResolution>>({});
+  const visibilityTimers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
   useEffect(() => {
     try {
       window.localStorage.setItem(`${layoutStorageKey}:hidden`, JSON.stringify([...hiddenCameraIds]));
@@ -121,6 +136,12 @@ export function LiveGrid({ cameras, branches, onSelect, selectedId, loading = fa
     };
     media.addEventListener('change', syncPanelsToInputMode);
     return () => media.removeEventListener('change', syncPanelsToInputMode);
+  }, []);
+  useEffect(() => {
+    const updatePageVisibility = () => setPageVisible(document.visibilityState === 'visible');
+    document.addEventListener('visibilitychange', updatePageVisibility);
+    updatePageVisibility();
+    return () => document.removeEventListener('visibilitychange', updatePageVisibility);
   }, []);
   const visible = useMemo(() => cameras.filter(c => `${c.code} ${c.name} ${branches.find(b => b.id === c.branch_id)?.code}`.toLowerCase().includes(search.toLowerCase())), [cameras, branches, search]);
   const orderedVisible = useMemo(() => {
@@ -187,9 +208,91 @@ export function LiveGrid({ cameras, branches, onSelect, selectedId, loading = fa
   const shown = tour
     ? tourCamera ? [tourCamera] : []
     : gridCameras;
-  const liveCount = streaming
-    ? shown.filter(camera => streamStates[camera.id] === 'live').length
+  const shownCameraKey = shown.map(camera => camera.id).join('|');
+  useEffect(() => {
+    const grid = gridWellRef.current;
+    const cameraIds = shownCameraKey ? shownCameraKey.split('|') : [];
+    const shownIds = new Set(cameraIds);
+    setVisibleTileIds(current => new Set([...current].filter(id => shownIds.has(id))));
+    if (!grid) return;
+
+    if (typeof IntersectionObserver === 'undefined') {
+      setVisibleTileIds(new Set(cameraIds));
+      return;
+    }
+
+    const gridStyle = window.getComputedStyle(grid);
+    const gridOwnsScroll = /(auto|scroll)/.test(`${gridStyle.overflow} ${gridStyle.overflowY}`);
+    const observer = new IntersectionObserver(entries => {
+      for (const entry of entries) {
+        const cameraId = (entry.target as HTMLElement).dataset.cameraId;
+        if (!cameraId) continue;
+        const pendingTimer = visibilityTimers.current.get(cameraId);
+        if (entry.isIntersecting && entry.intersectionRatio >= 0.01) {
+          if (pendingTimer) {
+            clearTimeout(pendingTimer);
+            visibilityTimers.current.delete(cameraId);
+          }
+          setVisibleTileIds(current => current.has(cameraId)
+            ? current
+            : new Set(current).add(cameraId));
+        } else if (!pendingTimer) {
+          const timer = setTimeout(() => {
+            visibilityTimers.current.delete(cameraId);
+            setVisibleTileIds(current => {
+              if (!current.has(cameraId)) return current;
+              const next = new Set(current);
+              next.delete(cameraId);
+              return next;
+            });
+          }, 400);
+          visibilityTimers.current.set(cameraId, timer);
+        }
+      }
+    }, { root: gridOwnsScroll ? grid : null, threshold: 0.01 });
+
+    grid.querySelectorAll<HTMLElement>('.camera-tile[data-camera-id]').forEach(tile => observer.observe(tile));
+    return () => {
+      observer.disconnect();
+      visibilityTimers.current.forEach(timer => clearTimeout(timer));
+      visibilityTimers.current.clear();
+    };
+  }, [shownCameraKey]);
+  const isTileInViewport = (cameraId: string) =>
+    visibleTileIds.has(cameraId) || fullscreenTile === cameraId;
+  const isTileStreamActive = (cameraId: string) =>
+    streaming && pageVisible && isTileInViewport(cameraId);
+  useEffect(() => {
+    const shownIds = new Set(shownCameraKey ? shownCameraKey.split('|') : []);
+    setStreamStates(current => {
+      const inactiveIds = Object.keys(current).filter(cameraId =>
+        !streaming ||
+        !pageVisible ||
+        !shownIds.has(cameraId) ||
+        !(visibleTileIds.has(cameraId) || fullscreenTile === cameraId),
+      );
+      if (!inactiveIds.length) return current;
+      const next = { ...current };
+      inactiveIds.forEach(cameraId => delete next[cameraId]);
+      return next;
+    });
+  }, [shownCameraKey, streaming, pageVisible, visibleTileIds, fullscreenTile]);
+  const liveCount = streaming && pageVisible
+    ? shown.filter(camera => isTileInViewport(camera.id) && streamStates[camera.id] === 'live').length
     : 0;
+  const updateVideoResolution = useCallback((cameraId: string, resolution: VideoResolution | null) => {
+    setVideoResolutions(current => {
+      const previous = current[cameraId];
+      if (!resolution) {
+        if (!previous) return current;
+        const next = { ...current };
+        delete next[cameraId];
+        return next;
+      }
+      if (previous?.width === resolution.width && previous.height === resolution.height) return current;
+      return { ...current, [cameraId]: resolution };
+    });
+  }, []);
   const selectTreeCamera = (camera: Camera) => {
     if (hiddenCameraIds.has(camera.id)) {
       setHiddenCameraIds(current => {
@@ -455,10 +558,15 @@ export function LiveGrid({ cameras, branches, onSelect, selectedId, loading = fa
           {branches.map((branch, branchIndex) => {
             const branchCams = visible.filter(camera => camera.branch_id === branch.id);
             return <details key={branch.id} open={search.length > 0 || branchIndex < 3} className="branch-tree">
-              <summary><span className="folder-mark">▣</span><span className="branch-label">{branch.code} · {branch.name}</span><span className="count-mono">{branchCams.filter(c => streamStates[c.id] === 'live' && shown.some(item => item.id === c.id)).length}/{branchCams.length}</span></summary>
+              <summary><span className="folder-mark">▣</span><span className="branch-label">{branch.code} · {branch.name}</span><span className="count-mono">{branchCams.filter(c => isTileStreamActive(c.id) && streamStates[c.id] === 'live' && shown.some(item => item.id === c.id)).length}/{branchCams.length}</span></summary>
               <ul>{branchCams.map(camera => {
                 const isHidden = hiddenCameraIds.has(camera.id);
                 const isShown = shown.some(item => item.id === camera.id);
+                const isPaused = isShown && (
+                  !streaming ||
+                  !pageVisible ||
+                  (!visibleTileIds.has(camera.id) && fullscreenTile !== camera.id)
+                );
                 const canAdd = !isShown && shown.length < visibleSlots;
                 return <li
                   key={camera.id}
@@ -475,7 +583,7 @@ export function LiveGrid({ cameras, branches, onSelect, selectedId, loading = fa
                     }
                   }}
                 >
-                  <span className={`status-dot ${isHidden ? 'hidden-dot' : streamStates[camera.id] === 'live' ? 'online-dot' : streamStates[camera.id] === 'connecting' ? 'connecting-dot' : 'offline-dot'}`}/><span>{camera.name}</span><em>{isHidden || canAdd ? 'ADD' : camera.online ? camera.resolution : 'OFF'}</em>
+                  <span className={`status-dot ${isHidden ? 'hidden-dot' : isPaused ? 'paused-dot' : streamStates[camera.id] === 'live' ? 'online-dot' : streamStates[camera.id] === 'connecting' ? 'connecting-dot' : 'offline-dot'}`}/><span>{camera.name}</span><em>{isHidden || canAdd ? 'ADD' : isPaused ? 'PAUSED' : camera.online ? camera.resolution : 'OFF'}</em>
                 </li>;
               })}</ul>
             </details>;
@@ -493,10 +601,17 @@ export function LiveGrid({ cameras, branches, onSelect, selectedId, loading = fa
           const branch = branches.find(b => b.id === camera.branch_id);
           const streamState = streamStates[camera.id]
             ?? (!camera.online ? 'disabled' : camera.stream_key && branch?.tailscale_domain ? 'connecting' : 'configuration');
-          const isLive = streaming && streamState === 'live';
+          const streamActive = isTileStreamActive(camera.id);
+          const isLive = streamActive && streamState === 'live';
           const autoHd = layout === '1x1' || fullscreenTile === camera.id;
           const useHd = qualityOverrides[camera.id] ?? autoHd;
           const tileMuted = !unmutedCameraIds.has(camera.id);
+          const actualResolution = videoResolutions[camera.id];
+          const actualResolutionLabel = getResolutionLabel(actualResolution);
+          const streamStartDelayMs = shown
+            .slice(0, index)
+            .filter(item => isTileStreamActive(item.id))
+            .length * 120;
           const savedTileSize = tileSizes[camera.id] ?? { columns: 1, rows: 1 };
           const previewTileSize = resizingCameraId === camera.id && resizePreview ? resizePreview : savedTileSize;
           const activeTileSize = {
@@ -511,13 +626,19 @@ export function LiveGrid({ cameras, branches, onSelect, selectedId, loading = fa
             : undefined;
           const tileLabel = !camera.online
             ? 'DISABLED'
-            : isLive
-              ? 'LIVE'
-              : streamState === 'connecting'
-                ? 'CONNECTING'
-                : streamState === 'offline'
-                  ? 'OFFLINE'
-                  : 'CONFIG REQUIRED';
+            : !streaming
+              ? 'PAUSED'
+              : !pageVisible
+                ? 'TAB HIDDEN'
+                : !isTileInViewport(camera.id)
+                  ? 'OFF-SCREEN'
+                  : isLive
+                    ? 'LIVE'
+                    : streamState === 'connecting'
+                      ? 'CONNECTING'
+                      : streamState === 'offline'
+                        ? 'OFFLINE'
+                        : 'CONFIG REQUIRED';
           return <article
             key={camera.id}
             id={`tile-${camera.id}`}
@@ -527,7 +648,7 @@ export function LiveGrid({ cameras, branches, onSelect, selectedId, loading = fa
             onClick={() => onSelect(camera)}
           >
             <header className="tile-top"><span className={`status-dot ${isLive ? 'online-dot' : streamState === 'connecting' ? 'connecting-dot' : 'offline-dot'}`}/><strong>{branch?.code} · {camera.name}</strong><span className="tile-channel">CH{String(index + 1).padStart(2,'0')}</span></header>
-            <div className="tile-video">{streaming ? <CameraStream camera={camera} host={branch?.tailscale_domain} source={camera.online ? streamSource : undefined} fallbackSource={activeHd ? camera.stream_key ?? undefined : undefined} muted={tileMuted} onSourceFallback={() => setQualityOverrides(current => ({ ...current, [camera.id]: false }))} onStatus={status => setStreamState(camera.id, status)}/> : <div className="stream-state"><Pause size={22}/><strong>STREAM PAUSED</strong><span>Start All to resume live video</span></div>}
+            <div className="tile-video">{streamActive ? <CameraStream camera={camera} host={branch?.tailscale_domain} source={camera.online ? streamSource : undefined} fallbackSource={activeHd ? camera.stream_key ?? undefined : undefined} muted={tileMuted} startDelayMs={streamStartDelayMs} onSourceFallback={() => setQualityOverrides(current => ({ ...current, [camera.id]: false }))} onStatus={status => setStreamState(camera.id, status)} onResolutionChange={resolution => updateVideoResolution(camera.id, resolution)}/> : <div className="stream-state"><Pause size={22}/><strong>{streaming ? !pageVisible ? 'TAB HIDDEN' : !isTileInViewport(camera.id) ? 'STREAM PAUSED OFF-SCREEN' : 'CONNECTING TO CAMERA' : 'STREAM PAUSED'}</strong><span>{streaming && pageVisible && !isTileInViewport(camera.id) ? 'Scroll into view to resume this stream' : streaming && !pageVisible ? 'Streams resume when this tab is active' : 'Start All to resume live video'}</span></div>}
               <div className="tile-hover-actions">
                 <button
                   className="tile-drag-handle"
@@ -553,7 +674,12 @@ export function LiveGrid({ cameras, branches, onSelect, selectedId, loading = fa
                 >{isExpandedView ? <Minimize2 size={15}/> : <Trash2 size={15}/>}</button>
               </div>
             </div>
-            <footer className="tile-bottom"><span>{camera.code}</span><button className={`quality-toggle ${activeHd ? 'quality-hd' : ''}`} type="button" title={`Switch to ${activeHd ? 'SD' : 'HD'} stream`} aria-label={`Switch ${camera.name} to ${activeHd ? 'SD' : 'HD'} stream`} aria-pressed={activeHd} onClick={event => { event.stopPropagation(); setQualityOverrides(current => ({ ...current, [camera.id]: !(current[camera.id] ?? autoHd) })); }}>{activeHd ? 'HD' : 'SD'}</button><span>{tileLabel}</span></footer>
+            <footer className="tile-bottom">
+              <span>{camera.code}</span>
+              <span className={`actual-resolution-badge ${actualResolution ? 'has-resolution' : ''}`} title={actualResolution ? `Decoded video: ${actualResolution.width}×${actualResolution.height}` : 'Actual resolution appears after video decoding'} aria-label={actualResolution ? `Actual decoded resolution ${actualResolution.width} by ${actualResolution.height}` : 'Actual resolution not yet available'}>{actualResolutionLabel ?? '—'}</span>
+              <button className={`quality-toggle ${activeHd ? 'quality-hd' : ''}`} type="button" title={`Request ${activeHd ? '2K main stream' : 'sub-stream'}`} aria-label={`Request ${activeHd ? 'sub-stream' : '2K main stream'} for ${camera.name}`} aria-pressed={activeHd} onClick={event => { event.stopPropagation(); setQualityOverrides(current => ({ ...current, [camera.id]: !(current[camera.id] ?? autoHd) })); }}>{activeHd ? 'HD' : 'SD'}</button>
+              <span>{tileLabel}</span>
+            </footer>
              <button
                className="tile-resize-handle"
                type="button"
