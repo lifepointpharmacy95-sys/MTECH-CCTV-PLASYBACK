@@ -86,5 +86,28 @@ export function useVmsData() {
     const { error: e } = row.id ? await supabase.from('cameras').update(fields).eq('id', row.id) : await supabase.from('cameras').insert(fields);
     if (e) throw e; await refresh();
   };
-  return { branches, cameras, loading, authLoading, error, demo, user, refresh, signIn, signOut, saveBranch, saveCamera };
+  const deleteBranch = async (id: string) => {
+    if (demo) {
+      setBranches(current => current.filter(branch => branch.id !== id));
+      setCameras(current => current.filter(camera => camera.branch_id !== id));
+      return;
+    }
+    if (!user || !supabase) throw new Error('Sign in to manage devices.');
+    const { data, error: deleteError } = await supabase.from('branches').delete().eq('id', id).select('id');
+    if (deleteError) throw deleteError;
+    if (!data?.length) throw new Error('Branch was not deleted. Check your access, then refresh the inventory.');
+    await refresh();
+  };
+  const deleteCamera = async (id: string) => {
+    if (demo) {
+      setCameras(current => current.filter(camera => camera.id !== id));
+      return;
+    }
+    if (!user || !supabase) throw new Error('Sign in to manage devices.');
+    const { data, error: deleteError } = await supabase.from('cameras').delete().eq('id', id).select('id');
+    if (deleteError) throw deleteError;
+    if (!data?.length) throw new Error('Camera was not deleted. Check your access, then refresh the inventory.');
+    await refresh();
+  };
+  return { branches, cameras, loading, authLoading, error, demo, user, refresh, signIn, signOut, saveBranch, saveCamera, deleteBranch, deleteCamera };
 }

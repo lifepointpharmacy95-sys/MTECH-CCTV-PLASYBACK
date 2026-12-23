@@ -13,7 +13,7 @@ create table if not exists public.branches (
 
 create table if not exists public.cameras (
   id uuid primary key default gen_random_uuid(),
-  branch_id uuid not null references public.branches(id) on delete restrict,
+  branch_id uuid not null references public.branches(id) on delete cascade,
   code text not null unique,
   name text not null,
   zone text not null,
@@ -30,6 +30,9 @@ create table if not exists public.cameras (
 alter table public.branches add column if not exists archive_url text not null default '';
 alter table public.cameras add column if not exists brand text not null default 'unknown';
 alter table public.cameras add column if not exists camera_local_ip text not null default '';
+alter table public.cameras drop constraint if exists cameras_branch_id_fkey;
+alter table public.cameras add constraint cameras_branch_id_fkey
+  foreign key (branch_id) references public.branches(id) on delete cascade;
 
 alter table public.branches enable row level security;
 alter table public.cameras enable row level security;
@@ -43,6 +46,9 @@ create policy "Signed-in staff can insert branches"
 drop policy if exists "Signed-in staff can update branches" on public.branches;
 create policy "Signed-in staff can update branches"
   on public.branches for update to authenticated using (true) with check (true);
+drop policy if exists "Signed-in staff can delete branches" on public.branches;
+create policy "Signed-in staff can delete branches"
+  on public.branches for delete to authenticated using (true);
 
 drop policy if exists "Signed-in staff can read cameras" on public.cameras;
 create policy "Signed-in staff can read cameras"
@@ -53,10 +59,14 @@ create policy "Signed-in staff can insert cameras"
 drop policy if exists "Signed-in staff can update cameras" on public.cameras;
 create policy "Signed-in staff can update cameras"
   on public.cameras for update to authenticated using (true) with check (true);
+drop policy if exists "Signed-in staff can delete cameras" on public.cameras;
+create policy "Signed-in staff can delete cameras"
+  on public.cameras for delete to authenticated using (true);
 
 -- PostgREST also requires SQL privileges; RLS policies remain the row-level gate.
 grant usage on schema public to authenticated;
 grant select, insert, update on table public.branches, public.cameras to authenticated;
+grant delete on table public.branches, public.cameras to authenticated;
 
 insert into public.branches (code, name)
 values

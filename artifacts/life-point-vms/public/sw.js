@@ -1,5 +1,5 @@
-const CACHE_NAME = 'life-point-vms-shell-v1';
-const SHELL_URLS = ['/', '/manifest.json', '/favicon.svg', '/icon-192.png', '/icon-512.png', '/icon-180.png'];
+const CACHE_NAME = 'life-point-vms-shell-v3';
+const SHELL_URLS = ['/', '/manifest.json', '/favicon.svg', '/icon-192.png', '/icon-512.png', '/icon-180.png', '/lifepoint-logo.png', '/mirrortech-logo.webp'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
